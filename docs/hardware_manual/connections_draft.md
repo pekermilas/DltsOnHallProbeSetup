@@ -28,7 +28,7 @@ The manual describes the hardware those procedures drive. Power-on order, safe b
 | USB hub | 7-port powered hub on top of the Keithley. | USB_Hub |
 | Waveform generator (planned, not installed) | Agilent **33220A**, 20 MHz function/arbitrary generator. Drives the LED driver; triggered by the MFIA. Controlled over USB or LAN (VISA) by `agilent33220A_Control.py`. | – |
 | 365 nm pulsed light source (planned, not installed) | LED head on the cryostat lid (printed adapter over the stage window), plus an analog current-sink driver in a Hammond 1590B box. Driver panel:<br>• CTRL IN (SMA, 49.9 Ω)<br>• I_MON (SMA)<br>• +9 V input (adapter)<br>• arming switch S1, the hardware interlock<br>• UV ON lamp<br>• range jumper JP1 (1 A or 100 mA full scale)<br>Build and user docs: `BuiltLightSourceFor_O-DLTS_MCTS`. Software guide: `docs/optical_dlts_light_source.md`. | – |
-| HDS-4 Hall/DLTS selector (designed, not built) | Relay box replacing the four A/B boxes. Design: `hardware/hallDltsSelector/`. | – |
+| HDS-4 Hall/DLTS/AUX selector (designed, rev 4, not built) | Relay box replacing the four A/B boxes, with a third path AUX. Design: `hardware/hallDltsSelector/`. | – |
 
 ## 2. Sample signal path (Hall vs DLTS)
 
@@ -103,6 +103,7 @@ The four A/B boxes are replaced by one box; every other cable stays.
 | STAGE P1–P4 (front) | Stage feedthroughs P1–P4 |
 | HALL P1–P4 (rear) | Arduino switch box front P1–P4 |
 | DLTS P1 / P2 / P3 / P4 (rear) | MFIA HCUR / LCUR / LPOT / free |
+| AUX P1–P4 (rear) | OCVD box (when built); free until then |
 | USB | PC or the powered hub (one more COM port, see §4) |
 
 After the swap, redo the MFIA open/short compensation (the box adds a few pF).
@@ -150,7 +151,7 @@ These are device limits only. A sample's safe limits are usually tighter.
 | LED driver (planned) | CTRL IN 0–4 V into 49.9 Ω gives 0–1 A (1 Ω range) or 0–100 mA (10 Ω range). 1 A DC for seconds only (Q1 ≈ 4 W). Software caps: 0.3 A average, 0.2 A steady. Keep the AWG low level at 0 V. | light source repo |
 | LED head | 365 nm UV: eye and skin hazard. Run it only clamped in the lid adapter. Wear OD ≥ 4 glasses at 365 nm when the head is out. Arming switch off before touching the head or sample. | light source user manual |
 | Agilent 33220A | Up to 10 Vpp into 50 Ω. The software sets voltage limits (`VOLT:LIM`) to protect the LED driver. | spec, `agilent33220A_Control.py` |
-| HDS-4 selector (designed) | Switch dry (instrument outputs off). One 8-channel relay module (revision 3, SELECT-only): no relay power = every contact on Hall. | `hardware/hallDltsSelector/README.md` |
+| HDS-4 selector (designed) | Switch dry (instrument outputs off). Two 8-channel relay modules (revision 4, Hall / DLTS / AUX): no relay power = every contact on Hall. | `hardware/hallDltsSelector/README.md` |
 
 Sources:
 - [Tektronix 2450 specifications](https://www.tek.com/en/documents/specification/model-2450-interactive-sourcemeter-instrument-specifications)

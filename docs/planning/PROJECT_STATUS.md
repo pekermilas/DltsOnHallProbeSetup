@@ -1,6 +1,6 @@
 # Project status and handoff
 
-Last updated: **2026-11-24**. Purpose: let anyone pick up the work on another PC, in another environment, or with another AI assistant, without the original chat history. Read this first, then `AGENTS.md` (repo root) for conventions.
+Last updated: **2026-12-03**. Purpose: let anyone pick up the work on another PC, in another environment, or with another AI assistant, without the original chat history. Read this first, then `AGENTS.md` (repo root) for conventions.
 
 Branch: `DLTSwithGUI_ModularTABS` (main branch: `main`). Remote: GitHub `pekermilas/DltsOnHallProbeSetup`. **The owner commits and pushes; assistants must not commit or push.**
 
@@ -23,9 +23,10 @@ DLTS (deep-level transient spectroscopy) GUI in Python/tkinter (`DLTSGUI_MainWin
 | Temperature driver bug fixes (go_to_temp args, safe disconnect, connect errors, Serial Port box, abort) | Done, tests pass. Committed (`167f46a`). Not yet checked on hardware. | `instecTempStage_Control.py`, `runParamsTab.py`, `tests/test_temperature_driver.py` |
 | Hall + DLTS merge | **Study only, do not implement** until the owner says so | `docs/planning/hall_dlts_merge_feasibility.md` |
 | Hardware manual | **v1.0 written** (2026-11-24): Part A for users, Part B for builders. Status marks Installed / Planned / Designed / TBD. Included in `docs/README.md` and in the PDF (`docs/DLTS_Software_Documentation.pdf`, rebuilt). | `docs/hardware_manual/HardwareManual.md` (working notes: `connections_draft.md`; photos: `photos/`) |
-| HDS-4 Hall/DLTS relay selector | **Revision 3 designed: SELECT-only.** The owner chose to keep it simple for the merge: no OPEN state, and no power = all Hall. One 8-channel Arduino relay module (like the existing switch box), its own Arduino Nano, triax jacks with centre + guard switched, independent per contact. **No custom firmware:** the Arduino runs stock StandardFirmata and `hallDltsSelector_Control.py` follows `HallProbe_Software/switchBox.py`'s structure through pyfirmata2. The owner wants this for easy backtracking. It needs a HIGH-level-trigger relay module. Includes circuit diagrams (`selector_schematic.py`), BOM, and the driver with tests against a fake board. **Not built**, not in any GUI. | `hardware/hallDltsSelector/`, `hallDltsSelector_Control.py`, `tests/test_hall_dlts_selector.py` |
+| HDS-4 Hall/DLTS/AUX relay selector | **Revision 4 designed (2026-12-03): three paths per contact (Hall / DLTS / AUX), BNC.** AUX is for the OCVD box (electrical OCVD first, photo-OCVD later) and later methods. Still no OPEN state, and no power = all Hall. Two 8-channel Arduino relay modules (16 relays: two cascaded changeover pairs per contact, centre + shield switched), its own Arduino Nano, isolated BNC jacks (no triax: the stage and everything else are BNC). **No custom firmware:** stock StandardFirmata; `hallDltsSelector_Control.py` follows `HallProbe_Software/switchBox.py` through pyfirmata2 and orders the relay writes so Hall ↔ AUX never passes through DLTS. Every H/L trigger jumper on H. Includes diagrams (`selector_schematic.py`), a detailed `BuildGuide.md`, the parts list (`bom/makeBom.py`, about $390), and the driver with tests against a fake board. **Not built**, not in any GUI. | `hardware/hallDltsSelector/`, `hallDltsSelector_Control.py`, `tests/test_hall_dlts_selector.py` |
 
 Not committed at the time of writing (the owner will commit):
+- HDS-4 revision 4 (2026-12-03): `hardware/hallDltsSelector/` (README, BuildGuide.md, bom/, the three diagrams), `hallDltsSelector_Control.py`, `tests/test_hall_dlts_selector.py`, `docs/reference/hallDltsSelector_Control.md`, and the HDS-4 lines of the hardware manual. The rev-3 `hardware/hallDltsSelector/BOM.csv` is replaced by `bom/`. `docs/DLTS_Software_Documentation.pdf` is not rebuilt yet (`python docs/build_docs_pdf.py`).
 - `docs/hardware_manual/` (draft and 15 photos)
 - `hardware/hallDltsSelector/`
 - `hallDltsSelector_Control.py`
@@ -49,13 +50,15 @@ Not committed at the time of writing (the owner will commit):
    - calibrate the Commanded Timing Offset against I_MON.
 3. **Bench check of the temperature fixes:** connect on COM7, do one short ramp, close the program.
 4. **Later, only when asked:**
-   - build HDS-4 and wire it into the GUIs;
+   - build HDS-4 (rev 4, `hardware/hallDltsSelector/BuildGuide.md`) and wire it into the GUIs;
+   - OCVD: design the OCVD box (electrical OCVD on SiC PiN, high injection) on the HDS-4 AUX path, then the software;
    - feasibility stages 1–3 (shared driver package, a single window for both apps, the combined sequencer);
    - an optical-fill Nt model in Trap Concentration.
 
 ## 4. Decisions the owner has made (do not re-open)
 
 - **MFIA:** the bench runs in **2-terminal** mode (sample between P1/HCUR and P2/LCUR; HPOT unconnected; the LPOT→P3 cable is unused). The GUI default stays `0 - 4-Terminal`. **Do not change the default.**
+- **HDS-4 rev 4 (2026-12-03):** three paths (Hall / DLTS / AUX) on all four contacts, 16 relays, BNC not triax, centre and shield switched, lowest cost. OCVD: electrical first (SiC PiN, ohmic anode and cathode, high injection), optical later; the MFIA has MF-F5M, not MF-DIG.
 - **Selector knobs:** A = Hall, B = DLTS. The MFIA Trigger In 1 cable has a loose far end. The ultrasonic sensors on the magnet stage are wired to the magnet-box Arduino; leave them out for now.
 - **Equipment names:** Instec C100W water pump, Instec LN2-P4C LN2 pump. The vacuum pump is oil-free; its model is still to be given.
 - **Hardware manual audience:** users and builders. Procedures are those of the software (Hall or DLTS). Power-on order and sample limits depend on the sample and device. The manual gives device limits only.

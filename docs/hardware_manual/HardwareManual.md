@@ -83,7 +83,7 @@ Your own sample sets most limits (bias, current, temperature range, ramp rate). 
 | USB hub | 7-port, powered | Connects the instruments to the PC | Installed | [USB hub](photos/USB_Hub.jpg) |
 | Waveform generator | Agilent 33220A | Drives the LED driver; triggered by the MFIA | Planned | – |
 | 365 nm light source | LED head on the cryostat lid + current-sink driver | Optical fill for O-DLTS/MCTS | Planned | – |
-| HDS-4 selector | Relay box | Replaces the four A/B boxes under software control | Designed | – |
+| HDS-4 selector | Relay box (rev 4) | Replaces the four A/B boxes under software control; adds a third path, AUX (OCVD box) | Designed | – |
 
 ### A4. Choosing Hall or DLTS
 
@@ -180,7 +180,7 @@ Sources:
 | P3 | Stage P3 | Switch box P3 | MFIA Signal Input **LPOT** (unused in 2-terminal mode) |
 | P4 (bottom) | Stage P4 | Switch box P4 | free |
 
-Whether these boxes also switch the shields, or keep the A and B shields common, is **TBD**. Check with an ohmmeter. It matters for the HDS-4 shield option (§B6).
+Whether these boxes also switch the shields, or keep the A and B shields common, is **TBD**. Check with an ohmmeter. (HDS-4 rev 4 switches the shields in any case, §B6.)
 
 **Hall path.** Keithley 2450 rear terminals → Arduino switch box rear → switch box front P1–P4 → selectors (A).
 
@@ -290,22 +290,24 @@ C100W rear panel: CONTROL (mini-DIN, from the controller), COOLING LED, LOOP 1 M
 
 Details: `docs/optical_dlts_light_source.md` and the light source build guide.
 
-**HDS-4 Hall/DLTS selector (designed).** One box replaces the four A/B boxes and does the same job. It is built like the existing Hall switch box, from one 8-channel Arduino relay module, and has triax jacks.
-- **Relays:** each contact has a pair of changeover relays (centre and guard) driven together: released = Hall (NC), energized = DLTS (NO). The outer shields are bonded to the case.
+**HDS-4 Hall / DLTS / AUX selector (designed, revision 4).** One box replaces the four A/B boxes and adds a third path per contact, **AUX**, for the OCVD box and later methods. It is built like the existing Hall switch box, from two 8-channel Arduino relay modules (16 relays), and has isolated BNC jacks.
+- **Relays:** each contact has two changeover relay pairs in cascade, each pair switching the centre and the shield together. K1: released = Hall, energized = on to K2. K2: released = DLTS, energized = AUX. The BNC jacks are isolated from the case; the case is earthed through its own lug.
 - **Controller:** its own Arduino Nano running the stock **StandardFirmata** sketch, driven from Python through pyfirmata2. This is the same arrangement and code structure as the Hall switch box (`switchBox.py`). Each contact switches independently.
-- **Relay module:** must be the HIGH-level-trigger type (or have its H/L jumper on H). StandardFirmata sets every pin LOW at boot, and LOW must mean Hall.
+- **Relay modules:** every channel's H/L trigger jumper on H. StandardFirmata sets every pin LOW at boot, and LOW must mean Hall.
 - **Safety:**
-  - Hall and DLTS can never be connected at once: each relay is a changeover contact and breaks before it makes.
+  - A contact is never on two paths at once: each relay is a changeover contact and breaks before it makes. Moving between Hall and AUX never passes through DLTS (the driver orders the relay writes).
   - Power-up, reset and the RELAY POWER switch all put every contact on Hall, the same as today's knobs on A.
-- **Software:** Python driver `hallDltsSelector_Control.py`, so either program can check and set the routing. An unattended combined Hall + DLTS sequence needs this.
-- **Cabling:** STAGE P1–P4 to the stage, HALL P1–P4 to the switch box, DLTS P1/P2/P3 to HCUR/LCUR/LPOT through triax-to-BNC adapters.
+- **Software:** Python driver `hallDltsSelector_Control.py` (modes `hall`, `dlts`, `aux`), so either program can check and set the routing. An unattended combined Hall + DLTS (+ OCVD) sequence needs this.
+- **Cabling:** the existing BNC cables, no adapters: STAGE P1–P4 to the stage, HALL P1–P4 to the switch box, DLTS P1/P2/P3 to HCUR/LCUR/LPOT, AUX P1–P4 to the OCVD box (when built).
 - **After installing:** redo the MFIA open/short compensation.
 
 ![HDS-4 signal path, one channel](../../hardware/hallDltsSelector/selector_signal_path.png)
 
 ![HDS-4 control and power wiring](../../hardware/hallDltsSelector/selector_control.png)
 
-Build details, pin table, firmware protocol, BOM and test steps: `hardware/hallDltsSelector/README.md`.
+![HDS-4 panels](../../hardware/hallDltsSelector/selector_panels.png)
+
+Design: `hardware/hallDltsSelector/README.md`. Step-by-step build, wiring tables and tests: `hardware/hallDltsSelector/BuildGuide.md`. Parts list: `hardware/hallDltsSelector/bom/`.
 
 ### B7. Adding new hardware
 
