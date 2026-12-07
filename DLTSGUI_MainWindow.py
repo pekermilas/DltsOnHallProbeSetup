@@ -16,6 +16,7 @@ import liveDataTab as ldT
 import dataAnalysisTab as daT
 import detailedAnalysisTab as deT
 import trapConcentrationTab as tcT
+import portSearch as psR
 
 
 #---------------------CLOSE: RETURN STAGE TO ROOM TEMPERATURE-------------------------#
@@ -235,6 +236,15 @@ if __name__ == '__main__':
 
     dltsc.postprocessingTab = ttk.Frame(dltsc.tabControl)
     # ppT.construct_postprocessingTab()
+
+    # Find the instrument ports by USB ID (portSearch) once the window is up:
+    # sets the temperature controller's Serial Port and the AWG VISA Resource.
+    def _start_port_search():
+        try:
+            psR.apply_port_search()
+        except Exception as exc:
+            dltsc.log_to_textbox(f'Port search failed ({exc}): the default ports are used.')
+    dltsc.root.after(200, _start_port_search)
 
     dltsc.root.protocol("WM_DELETE_WINDOW", on_closing)
     # Backstops for exits that bypass the window's close button (see

@@ -24,6 +24,7 @@ ORDER = [
     ('reference/liveDataTab.md', 'Reference'), ('reference/dataAnalysisTab.md', 'Reference'),
     ('reference/detailedAnalysisTab.md', 'Reference'), ('reference/runDlts_Tools.md', 'Reference'),
     ('reference/zurichInstruments_Control.md', 'Reference'), ('reference/instecTempStage_Control.md', 'Reference'),
+    ('reference/portSearch.md', 'Reference'),
     ('reference/impedanceAnalysis_Tools.md', 'Reference'), ('reference/dltsConfig.md', 'Reference'),
     ('reference/convert_json_to_h5.md', 'Reference'), ('reference/convert_h5_to_text.md', 'Reference'),
     ('reference/data_formats.md', 'Reference'), ('reference/other_scripts.md', 'Reference'),

@@ -70,7 +70,7 @@ Buttons:
 
 - **Connect + Get Params** calls `connect_and_get_params(devType='temperature')`.
 - **Apply + Push Params** calls `apply_and_push_params(devType='temperature')`.
-- **Serial Port** (editable dropdown under the buttons, `dltsc.t_portVar`, default `COM7`): the mK2000B's port. Opening the list refreshes it from Windows (`refresh_serial_ports()`); a port can also be typed.
+- **Serial Port** (editable dropdown under the buttons, `dltsc.t_portVar`, default `COM7`): the mK2000B's port. At start-up `portSearch` sets it to the port with the controller's USB ID (STM32 `0483:5740`), if one is found. Opening the list refreshes it from Windows (`refresh_serial_ports()`); a port can also be typed.
 
 ### Output parameters (green, right columns, middle)
 

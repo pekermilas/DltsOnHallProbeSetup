@@ -63,6 +63,7 @@ with its parameters and return value, how to call it, and known limitations.
 | [runDlts_Tools](reference/runDlts_Tools.md) | `dltsRun`: the run sequence, Redo/Retake, file naming |
 | [zurichInstruments_Control](reference/zurichInstruments_Control.md) | `ziDevice`: MFIA parameters, acquisition, file writers |
 | [instecTempStage_Control](reference/instecTempStage_Control.md) | `mK2000B`: stage ramps, stabilization, room return |
+| [portSearch](reference/portSearch.md) | Start-up search for the temperature controller's serial port and the 33220A's VISA resource (by USB ID) |
 | [impedanceAnalysis_Tools](reference/impedanceAnalysis_Tools.md) | `impdData`: reading, cleanup, emission selection, denoising, DLTS signals |
 | [dltsConfig](reference/dltsConfig.md) | Shared globals, logging, GUI-label conversion |
 | [convert_json_to_h5](reference/convert_json_to_h5.md) | JSON run folders to HDF5 |

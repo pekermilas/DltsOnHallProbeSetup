@@ -56,7 +56,7 @@ that says whether the bias pulses, what the 33220A outputs, and which channel th
 | Optical Timing Reference | `0 - I_MON (Aux In 2)` (default) or `1 - Commanded Timing` |
 | Commanded Timing Offset (s) | Commanded Timing only: fixed lag between the trigger and the acquisition's t = 0 |
 | Record I_MON | Record Aux In 2 as `AuxInput2` (always on with the I_MON reference) |
-| AWG VISA Resource | The 33220A; **Refresh VISA List** fills the list |
+| AWG VISA Resource | The 33220A. It is selected at start-up by its USB ID (`0x0957::0x0407`); **Refresh VISA List** fills the list |
 
 Buttons: **Connect + Get Params** (checks the instrument is a 33220A, switches its output off,
 sets the 50 Ω load), **Apply + Push Params** (checks the settings and pushes the MFIA bias for

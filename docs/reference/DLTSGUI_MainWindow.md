@@ -32,6 +32,8 @@ Each tab module adds its own frame to `dltsc.tabControl` and sets its label.
 
 A fifth frame, `dltsc.postprocessingTab`, is created but never added to the notebook. The call to `ppT.construct_postprocessingTab()` is commented out, and `postprocessingTab.py` is an empty file.
 
+About 0.2 s after the window opens, `portSearch.apply_port_search()` finds the temperature controller's serial port and the 33220A's VISA resource by USB ID, and sets the **Serial Port** and **AWG VISA Resource** boxes (see [portSearch.md](portSearch.md)). If it fails, the log says so and the defaults stay.
+
 The only log in the application is the text box at the bottom of the **Input Parameters** tab. This module sets `dltsc.maxTextLineCount = 10`, so the log keeps only the 10 most recent lines (see `dltsConfig.log_to_textbox`).
 
 ### Closing the window

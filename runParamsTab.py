@@ -18,6 +18,7 @@ import dltsConfig as dltsc
 import zurichInstruments_Control as ziC
 import instecTempStage_Control as tsC
 import agilent33220A_Control as awgC
+import portSearch as psR
 import excitationTools as exT
 import impedanceAnalysis_Tools as iaT
 import runDlts_Tools as rdT
@@ -180,8 +181,11 @@ def refresh_visa_resources():
         field['values'] = resources
         current = dltsc.l_params_vars['AWG VISA Resource'].get()
         if not current and resources:
-            preferred = [r for r in resources if r.upper().startswith('USB')] or resources
-            dltsc.l_params_vars['AWG VISA Resource'].set(preferred[0])
+            # The 33220A by its USB IDs; any USB resource is not enough (the
+            # Hall setup's Keithley 2450 is on USB too).
+            awg = psR.find_awg_resource(resources)
+            if awg:
+                dltsc.l_params_vars['AWG VISA Resource'].set(awg)
     dltsc.log_to_textbox('Light source: VISA resources: ' + (', '.join(resources) if resources else 'none found'))
     return resources
 
