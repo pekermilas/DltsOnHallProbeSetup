@@ -51,7 +51,7 @@ that says whether the bias pulses, what the 33220A outputs, and which channel th
 | LED Driver Range | Must match the driver's JP1 jumper |
 | LED Pulse Current (mA) | Pulse height; converted to the CTRL IN voltage (4 V at full scale) |
 | LED Pulse Width (s) | Light pulse length |
-| LED Pulse Delay (s) | From the MFIA Trigger Out 2 rising edge to the LED turning on |
+| LED Pulse Delay (s) | Must be 0: the bench 33220A (firmware 2.02) has no trigger delay (`TRIG:DEL` is an "Undefined header", checked 9 Dec 2026), so the pulse starts at the MFIA Trigger Out 2 rising edge |
 | LED Steady Current (mA) | Method 3 only |
 | Optical Timing Reference | `0 - I_MON (Aux In 2)` (default) or `1 - Commanded Timing` |
 | Commanded Timing Offset (s) | Commanded Timing only: fixed lag between the trigger and the acquisition's t = 0 |
@@ -69,13 +69,19 @@ Apply and Run DLTS refuse settings that are unsafe or inconsistent:
 - average current (pulse current × duty cycle) above 300 mA, the driver MOSFET's thermal limit;
 - steady current above 200 mA;
 - method 2 with an LED pulse longer than the electrical fill (State Disable Time);
+- an LED Pulse Delay other than 0 (no trigger delay on the bench 33220A);
 - no 33220A connected for a method that uses the LED.
 
 ## What happens during a run
 
 For each temperature step, right before the acquisition, the 33220A is configured (pulse:
-`FUNC PULS`, burst of one pulse per external trigger, delay; steady: `FUNC DC`), its own output
-limits (`VOLT:LIM`) are set to the requested level, and the output is switched on. Right after
+`FUNC PULS`, burst of one pulse per external trigger; steady: `FUNC DC`). The bench 33220A
+(firmware 2.02) has no output voltage limits (`VOLT:LIM` is an "Undefined header", checked
+9 Dec 2026), so the driver checks every level against the LED head's 0–4 V range before
+sending it and reads the levels back afterwards; a wrong level switches the output off and
+fails the step. Then the output is switched on (only after a set-up that succeeded).
+The driver (`agilent33220A_Control.py`) is the same file as in the OCVD software; see
+`docs/reference/agilent33220A_Control.md`. Right after
 the acquisition the output is switched off, also when the acquisition fails. The output is also
 switched off on pause, at the end of the run, when the GUI closes and on the console-close
 backstops. The driver's arming switch is the hardware interlock; the software cannot fire the

@@ -343,6 +343,14 @@ dltsc.init()                          # script use: clean flags and empty dicts
 assert dltsc.run_abortRequested is False
 ```
 
+### current_z_params()
+
+The MFIA parameter values the program holds, as one dict `{name: value}`. Lowest to highest priority: the boxes `z_params_vars` (`var.get()`, the GUI's label strings), `z_params_for_push` (typed values at the last push), `z_params_effective` (adjusted for the excitation method, for example the bias held at its reverse level for an optical fill).
+
+**Returns** the dict (empty when nothing is set).
+
+**Callers** `runParamsTab.connect_and_get_params('impedance')` and `benchmarks/hardware/hw_common.connect_impedance()` hand it to the MFIA driver as `ziDevice(paramSource=dltsc.current_z_params, ...)`; `reload_params()` reads it after every factory reset. Added 9 Dec 2026, when the MFIA driver was made the same file as in the OCVD software (it read these globals itself before). `ocvdConfig.current_z_params()` is the same function.
+
 ### log_to_textbox(message)
 
 Appends `message` and a newline to every text box in `textboxes` (or to `textbox` if `textboxes` is empty), and keeps at most `maxTextLineCount` lines by deleting the first line. When there is no text box (no GUI), it prints `message` to the console instead.

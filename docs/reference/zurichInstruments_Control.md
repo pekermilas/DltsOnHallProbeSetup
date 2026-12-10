@@ -1,10 +1,12 @@
 # zurichInstruments_Control
 
+> **Shared file (9 Dec 2026).** The same `zurichInstruments_Control.py`, and this same page, are in the DLTS software (`DltsOnHallProbeSetup`) and the OCVD (Open Circuit Voltage Decay) software (`OcvdOnHallProbeSetup`), so the merged program needs one copy. The driver imports no app config: the program passes its MFIA parameter values (`paramSource`, for example `dltsConfig.current_z_params` / `ocvdConfig.current_z_params`) and its message log (`log`) in. Until 9 Dec 2026 the driver imported `dltsConfig` and read `z_params_effective`, `z_params_for_push` and `z_params_vars` itself; `current_z_params()` keeps that order. A read-only standalone check was added: `python zurichInstruments_Control.py` prints `Zurich Instruments MFIA Lib loaded!` and what the data server's discovery reports (bench, 9 Dec 2026: `DEV32271`, MFIA, options F5M and IA, Available; connected by USB, which discovery labels "PCIe"). Offline tests: `tests/test_zurich_mfia.py` (same file in both repositories). In DLTS the MFIA measures the capacitance transients; in OCVD it is only the timer (Trigger Out 1 / 2 start each shot). The callers below are DLTS modules; in OCVD the program keeps the instance in `ocvdConfig.impDev`.
+
 `zurichInstruments_Control.py` drives the Zurich Instruments MFIA impedance analyzer (serial `dev32271`) through the `zhinst.core` and `zhinst.toolkit` packages. Its single class, `ziDevice`, connects to the LabOne data server, pushes the 23 MFIA settings shown on the **Input Parameters** tab, acquires one capacitance transient record per temperature step, and writes that record to disk as HDF5 or JSON. It also works without the GUI: `DEFAULT_PARAMS` and `ziDevice.configure()` set and push every setting from a script.
 
 GUI callers:
 
-- **Input Parameters** tab (`runParamsTab.connect_and_get_params`, `runParamsTab.apply_and_push_params`): creates `dltsc.impDev = ziDevice()`, calls `connect_device()`, `set_param_value()` and `push_param_to_device()`.
+- **Input Parameters** tab (`runParamsTab.connect_and_get_params`, `runParamsTab.apply_and_push_params`): creates `dltsc.impDev = ziDevice(paramSource=dltsc.current_z_params, log=dltsc.log_to_textbox)`, calls `connect_device()`, `set_param_value()` and `push_param_to_device()`.
 - **Live Tools** tab, Run DLTS (`runDlts_Tools.dltsRun._run_single_step`): calls `reload_params()`, `pull_data(plot=False, trigger=True, ...)`, `writeDataH5()` or `writeDataJson()` for each temperature step, and `device.factory_reset()` before every step except the first.
 - `runDlts_Tools.dltsRun.finish_experiment` calls `writeDataJson()` to write `runParams.txt`.
 - Window close (`DLTSGUI_MainWindow._finish_close`): calls `disconnect_device()`.
@@ -16,7 +18,7 @@ GUI callers:
 import zurichInstruments_Control as ziC
 ```
 
-The module imports `dltsConfig as dltsc` itself. It reads `dltsc.z_params_for_push`, `dltsc.z_params_vars` and `dltsc.log_to_textbox`.
+The module imports no app config (so the DLTS, OCVD and merged programs share it). The program passes in `paramSource` (a function returning its MFIA values `{name: value}`) and `log` (a function showing a message); see `__init__`.
 
 ## Module constants and globals
 
@@ -72,15 +74,19 @@ One MFIA connection plus the parameter values last set for it.
 | `rm` | `None` | `None` | Unused. |
 | `params` | `dict` | the 23 names above, all `0` | Values the next `push_param_to_device()` will write. |
 | `configuredParams` | `dict` or `None` | `None` | The full parameter set of the last `configure()` call; `set_param_value()` falls back to it when there is no GUI. |
+| `paramSource` | callable or `None` (class default `None`) | `None` | Returns the program's MFIA values `{name: value}`; `set_param_value()` reads it when no dict is given. |
+| `log` | callable or `None` (class default `None`) | `None` | Shows a message (`print` when `None`). |
 | `H5_FORMAT_VERSION` | `int` (class attribute) | `1` | See above. |
 
-### __init__(self, devSerial = None)
+### __init__(self, devSerial = None, paramSource = None, log = None)
 
 Creates an unconnected device object. No hardware is contacted.
 
 | Name | Type | Default | Meaning |
 |---|---|---|---|
 | `devSerial` | `str` or `None` | `None` | Device serial; `None` means `'dev32271'`. |
+| `paramSource` | callable or `None` | `None` | The program's MFIA values (DLTS: `dltsc.current_z_params`). Class attributes, so objects made with `ziDevice.__new__` (analysis tools) have them too. |
+| `log` | callable or `None` | `None` | The program's message log (DLTS: `dltsc.log_to_textbox`); `print` when `None`. |
 
 **Returns** a new `ziDevice`.
 
@@ -89,7 +95,8 @@ Creates an unconnected device object. No hardware is contacted.
 **Example**
 
 ```python
-mfia = ziC.ziDevice()          # dev32271
+mfia = ziC.ziDevice()          # dev32271, no GUI values
+mfia = ziC.ziDevice(paramSource=dltsc.current_z_params, log=dltsc.log_to_textbox)   # the DLTS GUI
 ```
 
 ### connect_device(self)
@@ -134,10 +141,9 @@ Stores one parameter value in `self.params`. It does not talk to the device.
 The value source, in order:
 
 1. `valueDict`, if given: `self.params[pName] = valueDict.get(pName)` (a missing key stores `None`).
-2. If `valueDict` is `None` and `pName` is in `dltsc.z_params_for_push`: that dict.
-3. Otherwise, if `dltsc.z_params_vars` is non-empty: a dict of `var.get()` (or the raw value) for each entry. These are the GUI's label strings such as `'1 - On'`, not numbers.
-4. Otherwise, if `configure()` has been called: `self.configuredParams` (the values it set).
-5. Otherwise: an interactive `input()` prompt on the console for `pName`. An empty answer stores the prompt's default (the same values as `DEFAULT_PARAMS`). The typed text is converted with `float()` or `int()`.
+2. If `valueDict` is `None`, `paramSource` is set and `pName` is in `paramSource()`: that dict. `current_z_params()` (DLTS / OCVD config) merges, lowest to highest priority: the boxes `z_params_vars` (`var.get()`, the GUI's label strings such as `'1 - On'`), `z_params_for_push` (typed values at the last push), `z_params_effective` (adjusted for the excitation method). If `paramSource()` raises, the error is logged and this step is skipped.
+3. Otherwise, if `configure()` has been called: `self.configuredParams` (the values it set).
+4. Otherwise: an interactive `input()` prompt on the console for `pName`. An empty answer stores the prompt's default (the same values as `DEFAULT_PARAMS`). The typed text is converted with `float()` or `int()`.
 
 | Name | Type | Default | Meaning |
 |---|---|---|---|
@@ -207,7 +213,7 @@ Sets every parameter without the GUI. It starts from `DEFAULT_PARAMS`, overrides
 - Raises `KeyError('unknown MFIA parameter(s): [...]')` before changing anything if `values` holds a name not in `self.params`.
 - With `push=True` and no session, raises `RuntimeError("MFIA not connected: call connect_device() first")`. `self.params` is already updated at that point.
 - With `push=True`: 23 `daq_server.set` calls.
-- Stores the merged values in `self.configuredParams`, so a later `reload_params()` (for example after `device.factory_reset()`) re-sends these values instead of prompting on the console when there is no GUI. It does not write `dltsc.z_params_for_push`; GUI values, when present, still take priority.
+- Stores the merged values in `self.configuredParams`, so a later `reload_params()` (for example after `device.factory_reset()`) re-sends these values instead of prompting on the console when there is no GUI. It does not write the program's values; values from `paramSource()`, when present, still take priority.
 
 **Example**
 
@@ -225,13 +231,12 @@ No parameters.
 
 **Returns** `0`.
 
-**Side effects** 23 `set` calls. Values come from `dltsc.z_params_for_push`, else `dltsc.z_params_vars`, else console prompts (see `set_param_value`). Nothing in the codebase calls it.
+**Side effects** 23 `set` calls. Values come from `paramSource()`, else `configuredParams`, else console prompts (see `set_param_value`). Nothing in the codebase calls it.
 
 **Example**
 
 ```python
-import dltsConfig as dltsc
-dltsc.z_params_for_push = dict(ziC.DEFAULT_PARAMS)
+mfia.paramSource = lambda: dict(ziC.DEFAULT_PARAMS)
 mfia.load_params()
 ```
 
@@ -243,7 +248,7 @@ No parameters.
 
 **Returns** `0`.
 
-**Side effects** 23 full-tree reads plus one `set` per mismatch. A mismatched value is re-read from `dltsc.z_params_for_push` (or `z_params_vars`, or a console prompt), not from `self.params`. `dltsRun._run_single_step` calls it before every acquisition, right after `device.factory_reset()`, so after a factory reset every parameter that differs from the factory value is re-sent.
+**Side effects** 23 full-tree reads plus one `set` per mismatch. A mismatched value is re-read from `paramSource()` (or `configuredParams`, or a console prompt), not from `self.params`. `dltsRun._run_single_step` calls it before every acquisition, right after `device.factory_reset()`, so after a factory reset every parameter that differs from the factory value is re-sent.
 
 **Example**
 
@@ -278,7 +283,7 @@ The managed DAQ module (`session.modules.daq`, one instance reused for the whole
 | `grid.repetitions` | `numReps` | Records averaged. |
 | `endless` | `0` | Single acquisition. |
 
-It enables `imps[0]`, subscribes to `demods/0/sample.AuxIn0.avg`, `demods/0/sample.R.avg`, `imps/0/sample.Param0.avg` and `imps/0/sample.Param1.avg`, calls `daq_module.forcetrigger()`, waits 1 s, calls `execute()`, waits 0.5 s, then polls `progress()` every 0.05 s until it reaches 1.0. After 60 s it logs `Warning: DAQ acquisition did not complete within 60s; proceeding with whatever data is available.` through `dltsc.log_to_textbox` and continues. It then waits 1 s, calls `read()`, waits 5 s and unsubscribes everything.
+It enables `imps[0]`, subscribes to `demods/0/sample.AuxIn0.avg`, `demods/0/sample.R.avg`, `imps/0/sample.Param0.avg` and `imps/0/sample.Param1.avg`, calls `daq_module.forcetrigger()`, waits 1 s, calls `execute()`, waits 0.5 s, then polls `progress()` every 0.05 s until it reaches 1.0. After 60 s it logs `Warning: DAQ acquisition did not complete within 60s; proceeding with whatever data is available.` through `log` (the program's message log; `print` without one) and continues. It then waits 1 s, calls `read()`, waits 5 s and unsubscribes everything.
 
 Fixed sleeps: 1 + 0.5 + 1 + 5 = 7.5 s per call, on top of the acquisition itself (about `numReps` trigger periods). The `sample.R.avg` subscription is read back but not returned.
 
@@ -434,7 +439,6 @@ Safety: these scripts bias the mounted sample (aux output added to the signal ou
 import sys
 sys.path.insert(0, r'C:\Users\spencer\Documents\GitHub\DltsOnHallProbeSetup')
 import matplotlib; matplotlib.use('Agg')
-import dltsConfig as dltsc
 import zurichInstruments_Control as ziC
 
 mfia = ziC.ziDevice()
@@ -456,7 +460,6 @@ finally:
 import sys
 sys.path.insert(0, r'C:\Users\spencer\Documents\GitHub\DltsOnHallProbeSetup')
 import matplotlib; matplotlib.use('Agg')
-import dltsConfig as dltsc
 import zurichInstruments_Control as ziC
 import instecTempStage_Control as tsC
 
@@ -498,8 +501,8 @@ finally:
 
 - Every node path is hard-coded to `/dev32271/`. `devSerial` only affects `connect_device()` and `disconnect_device()`; a different MFIA would connect but every set, get and subscribe would address `dev32271`.
 - `connect_device()` always returns `0`. Discovery errors are raised, session errors are printed.
-- `reload_params()` (called by every run step) re-reads mismatched values from `dltsc.z_params_for_push`, then `dltsc.z_params_vars`, then `self.configuredParams` (set by `configure()`), and only then `input()` prompts. A script that calls `configure()` first never reaches the prompts (covered by `tests/test_standalone_helpers.py`).
-- If `dltsc.z_params_vars` holds GUI label strings and `z_params_for_push` lacks a name, `set_param_value(pName)` stores the label string (for example `'1 - On'`) and the push fails.
+- `reload_params()` (called by every run step) re-reads mismatched values from `paramSource()` (DLTS: `dltsc.current_z_params`), then `self.configuredParams` (set by `configure()`), and only then `input()` prompts. A script that calls `configure()` first never reaches the prompts (covered by `tests/test_standalone_helpers.py`).
+- If `z_params_vars` holds GUI label strings and `z_params_for_push` lacks a name, `current_z_params()` returns the label string (for example `'1 - On'`), `set_param_value(pName)` stores it and the push fails.
 - `check_param()` reads the entire node tree (`get('*')`) once per parameter; `reload_params()` does this 23 times.
 - `Oscillation ON/OFF` is pushed to `imps/0/auto/output`, not an output on/off node. `Filter Bandwidth` sets the filter order.
 - Triggered `pull_data()`: `tickStampDemods` is the `param1` time axis, not the demodulator's own; `tickStamp*` hold seconds, not clock ticks; `AbsZ` is `sqrt(param0² + param1²)`, which is not \|Z\| when the representation is Rp‖Cp; the `R.avg` subscription is unused.
@@ -511,3 +514,4 @@ finally:
 - `H5_FORMAT_VERSION` is a class attribute (`ziC.ziDevice.H5_FORMAT_VERSION`), not a module constant.
 - `writeDataH5()` leaves `<fName>.tmp` behind when writing fails.
 - `runSweep()` has no timeout and the `'cv'` sweep leaves the aux offset at its last value.
+- **Keep the two copies identical.** Change the driver in one repository (DLTS or OCVD), copy the file (and `tests/test_zurich_mfia.py`, and this page) to the other, and run both test suites.

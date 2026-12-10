@@ -298,7 +298,7 @@ if not dltsc.tempDev.state:
 dltsc.t_params_for_push = rpT._sync_param_values_to_device(dltsc.tempDev, dltsc.t_params_vars, 'tempDev')
 dltsc.tempDev.load_params(dltsc.t_params_for_push)
 
-dltsc.impDev = ziC.ziDevice()
+dltsc.impDev = ziC.ziDevice(paramSource=dltsc.current_z_params, log=dltsc.log_to_textbox)
 dltsc.impDev.connect_device()
 if dltsc.impDev.device is None:
     dltsc.tempDev.disconnect_temp_controller(stopControl=False)

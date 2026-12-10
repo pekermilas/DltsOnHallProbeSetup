@@ -3,6 +3,14 @@
 Created on Fri Apr 17 16:06:33 2026
 
 @author: pekermilas
+
+Zurich Instruments MFIA (DEV32271). The same file is used by the DLTS and the
+OCVD software (and later the merged program): it imports no app config. The
+program passes its MFIA parameter values and its message log in:
+
+    dev = ziDevice(paramSource=dltsc.current_z_params, log=dltsc.log_to_textbox)
+
+Standalone check (read only): python zurichInstruments_Control.py
 """
 # EXAMPLE CALLS
 # import zurichInstruments_Control as ziC
@@ -40,8 +48,6 @@ import json
 from pathlib import Path
 import h5py
 
-import dltsConfig as dltsc
-
 
 # The Input Parameters tab's defaults (runParamsTab.construct_runParamsTab), as
 # the numeric values pushed to the MFIA. ziDevice.configure() starts from these.
@@ -57,8 +63,20 @@ DEFAULT_PARAMS = {
 
 class ziDevice:
 
-    def __init__(self, devSerial = None):
+    # Set by the program (class defaults, so instances made with __new__ have them too):
+    # paramSource() returns the GUI's MFIA values {name: value}, as
+    # dltsConfig.current_z_params / ocvdConfig.current_z_params do; log(message) shows a
+    # message (log_to_textbox). The driver imports no app config, so the DLTS, OCVD and
+    # merged programs share this file unchanged.
+    paramSource = None
+    log = None
+
+    def __init__(self, devSerial = None, paramSource = None, log = None):
         self.devSerial = devSerial or 'dev32271'
+        if paramSource is not None:
+            self.paramSource = paramSource
+        if log is not None:
+            self.log = log
         self.session = None
         self.device = None
         self.rm = None
@@ -118,23 +136,30 @@ class ziDevice:
         self.device = None
         return 0
 
+    def _log(self, message):
+        """Show a message through the program's log (print without one)."""
+        log = getattr(self, 'log', None)
+        try:
+            (log or print)(message)
+        except Exception:
+            print(message)
+
     def set_param_value(self, pName='Oscillation Frequency', valueDict=None):
         if valueDict is None:
-            # GUI-driven runs store the latest values in dltsConfig; prefer those before
-            # falling back to interactive terminal prompts. z_params_effective (the
-            # values adjusted for the excitation method, e.g. a bias held constant
-            # for an optical fill) wins, so reload_params() after each factory_reset()
-            # keeps them.
-            effective = getattr(dltsc, 'z_params_effective', None)
-            if effective and pName in effective:
-                valueDict = effective
-            elif hasattr(dltsc, 'z_params_for_push') and dltsc.z_params_for_push and pName in dltsc.z_params_for_push:
-                valueDict = dltsc.z_params_for_push
-            elif hasattr(dltsc, 'z_params_vars') and dltsc.z_params_vars:
-                valueDict = {
-                    key: (var.get() if hasattr(var, 'get') else var)
-                    for key, var in dltsc.z_params_vars.items()
-                }
+            # GUI-driven runs keep the latest values in the app config; the program
+            # hands them over as paramSource() (dltsConfig / ocvdConfig
+            # .current_z_params: the values adjusted for the excitation method win,
+            # then the typed values at the last push, then the boxes), so
+            # reload_params() after each factory_reset() keeps them. Without them:
+            # the values given to configure(), then interactive terminal prompts.
+            source = None
+            if getattr(self, 'paramSource', None) is not None:
+                try:
+                    source = self.paramSource()
+                except Exception as exc:
+                    self._log(f"MFIA: could not read the parameter values: {exc}")
+            if source and pName in source:
+                valueDict = source
             elif getattr(self, 'configuredParams', None):
                 valueDict = self.configuredParams
 
@@ -467,7 +492,7 @@ class ziDevice:
             pollStart = time.time()
             while daq_module.progress() < 1.0:
                 if time.time() - pollStart > pollTimeout:
-                    dltsc.log_to_textbox(
+                    self._log(
                         f"Warning: DAQ acquisition did not complete within {pollTimeout:.0f}s; "
                         "proceeding with whatever data is available.")
                     break
@@ -661,8 +686,24 @@ class ziDevice:
         # CREATE A CSV FILE FROM SWEEP DATA AND COMPARE IT WITH THIS!!!
         return data, d
 
+def run_standalone(devSerial='dev32271'):
+    """Standalone check: find the MFIA through the Zurich Instruments
+    data server's discovery and print what it reports. Read only: no session is
+    opened and no setting is changed. Returns 0 or -1."""
+    try:
+        discovery = zi.ziDiscovery()
+        props = discovery.get(discovery.find(devSerial))
+    except Exception as exc:
+        print(f'MFIA {devSerial} not found: {exc}')
+        return -1
+    for key in ('deviceid', 'devicetype', 'options', 'connected', 'serveraddress', 'serverport',
+                'interfaces', 'status'):
+        if key in props:
+            print(f'  {key}: {props[key]}')
+    return 0
 
 
-
-
-
+if __name__ == '__main__':
+    import sys
+    print('Zurich Instruments MFIA Lib loaded!')
+    sys.exit(0 if run_standalone(sys.argv[1] if len(sys.argv) > 1 else 'dev32271') == 0 else 1)

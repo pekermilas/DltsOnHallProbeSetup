@@ -157,6 +157,11 @@ def validate(lightParams, zParams):
             errors.append("LED Pulse Width must be above 0 s.")
         if delay < 0:
             errors.append("LED Pulse Delay must not be negative.")
+        elif delay > 0:
+            # Bench check 9 Dec 2026: the 33220A (firmware 2.02) answers TRIG:DEL with
+            # "Undefined header", so the LED pulse starts at the trigger.
+            errors.append("LED Pulse Delay must be 0: the bench 33220A has no trigger delay "
+                          "(the pulse starts at the MFIA trigger).")
         if width > 0 and delay >= 0 and delay + width >= period:
             errors.append(f"LED Pulse Delay + Width ({(delay + width) * 1e3:g} ms) must end before the next "
                           f"MFIA cycle starts ({period * 1e3:g} ms = State Enable + Disable Time).")

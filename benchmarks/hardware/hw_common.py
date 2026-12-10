@@ -63,7 +63,7 @@ def connect_impedance(log):
     """runParamsTab 'Connect + Get Params' then 'Apply + Push Params' (impedance)."""
     import runParamsTab as rpT
     import zurichInstruments_Control as ziC
-    dltsc.impDev = ziC.ziDevice()
+    dltsc.impDev = ziC.ziDevice(paramSource=dltsc.current_z_params, log=log)
     dltsc.impDev.connect_device()
     if dltsc.impDev.device is None:
         raise RuntimeError('MFIA connection failed')

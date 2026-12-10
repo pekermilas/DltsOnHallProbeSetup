@@ -418,8 +418,12 @@ class dltsRun:
         if lightDev is None:
             raise RuntimeError("the excitation method uses the LED, but no 33220A is connected")
         try:
-            lightDev.apply_settings(settings, cycleS=exT.cycle_period_s(zParams))
-            lightDev.output(True)
+            # The shared 33220A driver returns 0 / -1 (reason in lastError); a
+            # failure still fails the step, with the LED off (finally below).
+            if lightDev.apply_settings(settings, cycleS=exT.cycle_period_s(zParams)) != 0:
+                raise RuntimeError(f"light source set-up failed: {lightDev.lastError}")
+            if lightDev.output(True) != 0:
+                raise RuntimeError(f"light source output not switched on: {lightDev.lastError}")
             data = impdDev.pull_data(**pullArgs)
         finally:
             lightDev.led_off()

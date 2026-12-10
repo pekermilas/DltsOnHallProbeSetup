@@ -13,6 +13,7 @@ Start with **`docs/planning/PROJECT_STATUS.md`**. It has the current state, what
 
 - tkinter GUI. Cross-module and GUI state lives in **`dltsConfig.py` module globals**: declared at module level and reset in `init()`, imported as `dltsc`. Tab modules build their widgets against `dltsc.<name>`; do not hide GUI state in classes or closures.
 - Instrument drivers are classes in `<maker><Model>_Control.py` files. They import no app config (so the Hall software can share them later), return 0 / -1, and keep the reason for failure in an attribute such as `lastError`.
+- **Shared with the OCVD software** (`OcvdOnHallProbeSetup`, owner 2026-12-09): `zurichInstruments_Control.py` and `agilent33220A_Control.py`, their tests (`tests/test_zurich_mfia.py`, `tests/test_agilent_awg.py`) and their reference pages are the **same files** in both repositories. Change them in one, copy them to the other, and run both test suites. The program passes its state in (`ziDevice(paramSource=dltsc.current_z_params, log=dltsc.log_to_textbox)`, `awgDevice(fullScaleV=exT.CTRL_FULL_SCALE_V, lowLimitV=exT.CTRL_LOW_LIMIT_V)`). The Hall, DLTS, OCVD and O+DLTS set-ups become one program after HDS-4.
 - **Fits:** lmfit, data errors as weights, report standard errors of every fitted and derived parameter. For non-linear models, also offer a smoothing-spline option with bootstrap errors.
 - **Units:** Kelvin in the analysis tabs; °C in the hardware tabs.
 - Naming: camelCase for most variables and functions in older modules, snake_case in newer ones. Follow the file you are editing.

@@ -247,7 +247,7 @@ The switch box is an Arduino running StandardFirmata (COM6). Twelve digital pins
 | 26 | 33220A USB or LAN | PC | Planned |
 
 Notes on the light source cables:
-- **Cable 21:** the DLTS software sets Trigger Out 2 to Threshold 1, so the LED fires once per MFIA cycle, delayed by the LED Pulse Delay.
+- **Cable 21:** the DLTS software sets Trigger Out 2 to Threshold 1, so the LED fires once per MFIA cycle, at the trigger (the bench 33220A has no trigger delay; LED Pulse Delay must be 0).
 - **Cable 22:** the software sets the 33220A to `OUTP:LOAD 50` to match the driver's 49.9 Ω input. Keep the low level at 0 V.
 - **Cable 23:** the MFIA aux input is 1 MΩ, so I_MON reads 1 V/A (1 A range) or 10 V/A (100 mA range).
 - **Cable 24:** run the twisted pair all the way to the head, away from the HCUR/LCUR cables.

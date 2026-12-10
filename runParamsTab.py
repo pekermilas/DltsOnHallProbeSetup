@@ -255,7 +255,7 @@ def connect_temperature_controller():
 
 def connect_and_get_params(devType='impedance'):
     if devType=='impedance':
-        dltsc.impDev = ziC.ziDevice()
+        dltsc.impDev = ziC.ziDevice(paramSource=dltsc.current_z_params, log=dltsc.log_to_textbox)
         dltsc.impDev.connect_device()
         time.sleep(1)
 
@@ -281,8 +281,12 @@ def connect_and_get_params(devType='impedance'):
         if dltsc.lightDev is not None:
             dltsc.lightDev.disconnect_device()
         resource = dltsc.l_params_vars['AWG VISA Resource'].get().strip()
-        dltsc.lightDev = awgC.awgDevice()
+        # The 33220A driver is shared with the OCVD software: it knows no head, so
+        # the LED head's control range is given here, and it reports a failure in
+        # lastError instead of logging it.
+        dltsc.lightDev = awgC.awgDevice(fullScaleV=exT.CTRL_FULL_SCALE_V, lowLimitV=exT.CTRL_LOW_LIMIT_V)
         if dltsc.lightDev.connect_device(resource) != 0:
+            dltsc.log_to_textbox(f'Light source: {dltsc.lightDev.lastError}')
             dltsc.lightDev = None
             _set_light_status('Not connected')
             return -1

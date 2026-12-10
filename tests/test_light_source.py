@@ -1,7 +1,8 @@
 """The 365 nm LED light source (Agilent 33220A) for O-DLTS / MCTS: excitation
-methods (excitationTools), the 33220A driver against a fake VISA instrument,
-the run sequence switching the LED around each acquisition, and the analysis
-finding optical-fill transients from PulseReference."""
+methods (excitationTools), the run sequence switching the LED around each
+acquisition, and the analysis finding optical-fill transients from
+PulseReference. The 33220A driver's own tests are in tests/test_agilent_awg.py
+(the same file as in the OCVD software)."""
 import json
 import os
 from types import SimpleNamespace
@@ -12,7 +13,6 @@ import pytest
 
 import dltsConfig as dltsc
 import excitationTools as exT
-import agilent33220A_Control as awgC
 import runDlts_Tools as rdT
 import zurichInstruments_Control as ziC
 import impedanceAnalysis_Tools as iaT
@@ -121,100 +121,7 @@ def test_old_run_params_read_as_electrical():
     assert exT.method_of({'Excitation Method': 'nonsense'}) == exT.METHOD_ELECTRICAL
 
 
-# --- 33220A driver ---------------------------------------------------------------
-
-class FakeInstrument:
-    def __init__(self, idn='Agilent Technologies,33220A,MY44012345,2.02-2.02-22-2', errors=()):
-        self.writes = []
-        self.idn = idn
-        self.errors = list(errors)
-        self.closed = False
-        self.failWrites = False
-
-    def write(self, cmd):
-        if self.failWrites:
-            raise IOError('VISA timeout')
-        self.writes.append(cmd)
-
-    def query(self, cmd):
-        if cmd == '*IDN?':
-            return self.idn + '\n'
-        if cmd == 'SYST:ERR?':
-            return self.errors.pop(0) if self.errors else '+0,"No error"\n'
-        raise AssertionError(cmd)
-
-    def close(self):
-        self.closed = True
-
-
-@pytest.fixture
-def quiet_log(monkeypatch):
-    log = []
-    monkeypatch.setattr(dltsc, 'log_to_textbox', log.append)
-    return log
-
-
-def test_pulse_setup_sequence(quiet_log):
-    inst = FakeInstrument()
-    awg = awgC.awgDevice(instrument=inst)
-    awg.configure_pulse(highV=0.4, widthS=1e-3, delayS=2e-3, cycleS=0.501)
-    w = inst.writes
-    assert w[0] == 'OUTP OFF'                                   # off before anything changes
-    for cmd in ('FUNC PULS', 'VOLT:LOW 0', 'VOLT:HIGH 0.4', 'PULS:WIDT 0.001', 'BURS:MODE TRIG',
-                'BURS:NCYC 1', 'TRIG:SOUR EXT', 'TRIG:SLOP POS', 'TRIG:DEL 0.002', 'BURS:STAT ON',
-                'VOLT:LIM:HIGH 0.4', 'VOLT:LIM:STAT ON'):
-        assert cmd in w, cmd
-    assert w.index('VOLT:HIGH 0.4') < w.index('VOLT:LIM:STAT ON')   # limits after the levels
-    period = float(next(c for c in w if c.startswith('PULS:PER')).split()[1])
-    assert 1e-3 < period < 0.501 - 2e-3                        # inside the trigger interval
-    assert 'OUTP ON' not in w and not awg.outputOn
-
-
-@pytest.mark.parametrize('kwargs', [dict(highV=5.0, widthS=1e-3, delayS=0, cycleS=0.5),
-                                    dict(highV=0.4, widthS=0.3, delayS=0.3, cycleS=0.5),
-                                    dict(highV=0.4, widthS=1e-3, delayS=0, cycleS=None)])
-def test_pulse_setup_refuses_out_of_range(kwargs):
-    with pytest.raises(ValueError):
-        awgC.awgDevice(instrument=FakeInstrument()).configure_pulse(**kwargs)
-
-
-def test_dc_setup_and_output(quiet_log):
-    inst = FakeInstrument()
-    awg = awgC.awgDevice(instrument=inst)
-    awg.apply_settings({'mode': 'dc', 'dcV': 0.2, 'limitHighV': 0.2})
-    assert 'FUNC DC' in inst.writes and 'VOLT:OFFS 0.2' in inst.writes and 'BURS:STAT OFF' in inst.writes
-    awg.output(True)
-    assert inst.writes[-1] == 'OUTP ON' and awg.outputOn
-
-
-def test_instrument_error_switches_off_and_raises(quiet_log):
-    inst = FakeInstrument(errors=['-222,"Data out of range"'])
-    awg = awgC.awgDevice(instrument=inst)
-    with pytest.raises(RuntimeError, match='Data out of range'):
-        awg.configure_dc(0.2)
-    assert inst.writes[-1] == 'OUTP OFF'
-
-
-def test_led_off_never_raises():
-    inst = FakeInstrument()
-    inst.failWrites = True
-    assert awgC.awgDevice(instrument=inst).led_off() is False
-    assert awgC.awgDevice().led_off() is False
-
-
-@pytest.mark.parametrize('idn,ok', [('Agilent Technologies,33220A,MY1,2.02', True),
-                                    ('Keysight Technologies,33500B,MY1,1.0', False)])
-def test_connect_checks_the_model_and_starts_safe(monkeypatch, quiet_log, idn, ok):
-    inst = FakeInstrument(idn=idn)
-    import pyvisa
-    monkeypatch.setattr(pyvisa, 'ResourceManager', lambda: SimpleNamespace(open_resource=lambda r: inst))
-    awg = awgC.awgDevice()
-    assert (awg.connect_device('USB0::FAKE::INSTR') == 0) is ok
-    assert awg.state is ok
-    if ok:
-        assert inst.writes[:3] == ['OUTP OFF', '*CLS', 'OUTP:LOAD 50']
-    else:
-        assert inst.closed and inst.writes == []
+# --- 33220A driver: tests/test_agilent_awg.py (the same file as in the OCVD software) ---
 
 
 # --- run sequence ------------------------------------------------------------------
@@ -227,9 +134,11 @@ class RecordingAwg:
 
     def apply_settings(self, settings, cycleS=None):
         self.events.append(('apply', settings['mode'], cycleS))
+        return 0
 
     def output(self, on):
         self.events.append(('output', on))
+        return 0
 
     def led_off(self):
         self.events.append(('off',))
@@ -309,6 +218,49 @@ def test_led_is_switched_off_when_the_acquisition_fails(run_state, tmp_path):
     run = make_optical_run(str(tmp_path), [25.0], [], events, light(exT.METHOD_OPTICAL), fail=True)
     assert run.run_experiment() == 'error'
     assert events[-1] == ('off',) and ('output', True) in events
+
+
+class RefusingAwg(RecordingAwg):
+    """The shared 33220A driver returns -1 when the instrument refuses a set-up."""
+    lastError = '33220A pulse set-up rejected: -222,"Data out of range"'
+
+    def apply_settings(self, settings, cycleS=None):
+        super().apply_settings(settings, cycleS)
+        return -1
+
+
+def test_refused_led_setup_fails_the_step_with_the_led_off(run_state, tmp_path):
+    events = []
+    run = make_optical_run(str(tmp_path), [25.0], [optical_step(25.0)], events, light(exT.METHOD_OPTICAL))
+    run.lightDevice = RefusingAwg(events)
+    assert run.run_experiment() == 'error'
+    assert ('output', True) not in events and ('pull', True) not in events
+    assert events[-1] == ('off',)
+
+
+def test_led_pulse_delay_must_be_zero_on_the_bench_33220a():
+    errors = exT.validate(light(exT.METHOD_OPTICAL, **{'LED Pulse Delay': 0.002, 'LED Pulse Width': 0.001}), Z)
+    assert any('no trigger delay' in e for e in errors)
+    assert exT.validate(light(exT.METHOD_OPTICAL, **{'LED Pulse Width': 0.001}), Z) == []
+
+
+def test_current_z_params_order_for_the_mfia_driver(monkeypatch):
+    class Var:
+        def __init__(self, v):
+            self.v = v
+
+        def get(self):
+            return self.v
+
+    monkeypatch.setattr(dltsc, 'z_params_vars', {'Oscillation Frequency': Var('501000'),
+                                                 'Aux Output Scale': Var('-5')}, raising=False)
+    monkeypatch.setattr(dltsc, 'z_params_for_push', {'Oscillation Frequency': 1000.0, 'Aux Output Scale': -5.0},
+                        raising=False)
+    monkeypatch.setattr(dltsc, 'z_params_effective', {'Aux Output Scale': 0.0}, raising=False)
+    assert dltsc.current_z_params() == {'Oscillation Frequency': 1000.0, 'Aux Output Scale': 0.0}
+    dev = ziC.ziDevice(paramSource=dltsc.current_z_params)
+    dev.set_param_value('Aux Output Scale')            # as reload_params() after a factory reset
+    assert dev.params['Aux Output Scale'] == 0.0       # the optical-fill value is kept
 
 
 def test_electrical_run_never_switches_the_led_on(run_state, tmp_path):

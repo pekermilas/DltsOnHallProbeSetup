@@ -712,6 +712,20 @@ def init():
     trapconc_spLoadingBusy = False
 
 #-----------------------Global Functions--------------------------------#
+def current_z_params():
+    """The MFIA parameter values the program holds, {name: value}, handed to
+    zurichInstruments_Control.ziDevice(paramSource=current_z_params) so that
+    reload_params() after a factory reset keeps them: z_params_effective (the
+    values adjusted for the excitation method) win, then z_params_for_push (typed
+    at the last push), then the boxes (z_params_vars). The driver read these
+    globals itself until it was shared with the OCVD software (9 Dec 2026);
+    ocvdConfig.current_z_params is the same function."""
+    values = {key: (var.get() if hasattr(var, 'get') else var) for key, var in (z_params_vars or {}).items()}
+    values.update(z_params_for_push or {})
+    values.update(z_params_effective or {})
+    return values
+
+
 def log_to_textbox(message):
     """Appends text to all shared GUI textboxes and manages line limits."""
     global textlinecount

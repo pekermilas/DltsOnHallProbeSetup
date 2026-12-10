@@ -61,7 +61,8 @@ with its parameters and return value, how to call it, and known limitations.
 | [dataAnalysisTab](reference/dataAnalysisTab.md) | Quick Analysis tab: Offline Data folder loader, rate windows and Arrhenius |
 | [detailedAnalysisTab](reference/detailedAnalysisTab.md) | Detailed Analysis tab: multi-window analysis, maps, weighted fits |
 | [runDlts_Tools](reference/runDlts_Tools.md) | `dltsRun`: the run sequence, Redo/Retake, file naming |
-| [zurichInstruments_Control](reference/zurichInstruments_Control.md) | `ziDevice`: MFIA parameters, acquisition, file writers |
+| [zurichInstruments_Control](reference/zurichInstruments_Control.md) | `ziDevice`: MFIA parameters, acquisition, file writers (same file as in the OCVD software) |
+| [agilent33220A_Control](reference/agilent33220A_Control.md) | `awgDevice`: the Agilent 33220A for the LED head (and the OCVD head); same file as in the OCVD software |
 | [instecTempStage_Control](reference/instecTempStage_Control.md) | `mK2000B`: stage ramps, stabilization, room return |
 | [portSearch](reference/portSearch.md) | Start-up search for the temperature controller's serial port and the 33220A's VISA resource (by USB ID) |
 | [impedanceAnalysis_Tools](reference/impedanceAnalysis_Tools.md) | `impdData`: reading, cleanup, emission selection, denoising, DLTS signals |
