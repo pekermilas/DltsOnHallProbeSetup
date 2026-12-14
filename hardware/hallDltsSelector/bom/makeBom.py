@@ -35,7 +35,7 @@ AMZ = "Amazon"
 PARTS = [
     # 1 -- control and relays
     ("1", "Control: Arduino Nano (ATmega328P), USB mini-B", "Arduino A000005", 1, DK,
-     "https://www.digikey.com/en/products/detail/arduino/A000005/2638989", 25.70, LISTED,
+     "https://www.digikey.com/en/products/result?keywords=A000005", 25.70, LISTED,
      "A1. Stock StandardFirmata. D2-D5 = K1 lines, D6-D9 = K2 lines, A1-A4 = K3 lines, D10-D13 LEDs, A0 power sense"),
     ("2", "Relays: 24 relays (SRD-05VDC-SL-C, 5 V SPDT) on three 8-channel modules + 1 spare module; red board with "
           "a HIGH/LOW trigger jumper per channel (yellow jumper blocks) and DC+/DC- power",
@@ -45,55 +45,59 @@ PARTS = [
      "Checked from the listing photos: 5 V SRD-05VDC-SL-C relays, per-channel trigger jumpers, NO/COM/NC screw terminals. "
      "Do NOT substitute the ELEGOO 8-channel board (B09ZQRLD95): its inputs are active-low (JD-VCC style)"),
     ("2.1", "Control: Arduino Nano Screw Terminal Adapter", "Arduino ASX00037", 1, DK,
-     "https://www.digikey.com/en/products/detail/arduino/ASX00037/21704264", 13.90, EST,
+     "https://www.digikey.com/en/products/result?keywords=ASX00037", 13.90, EST,
      "A1 carrier: every Nano wire goes into a screw terminal (with a ferrule). 4 x 3.2 mm mounting holes"),
     # 3 -- power
     ("3", "Power: 5 V 4 A desktop supply, 2.1 mm plug, IEC C14 inlet", "Mean Well GST25A05-P1J", 1, DK,
-     "https://www.digikey.com/en/products/detail/mean-well-usa-inc/GST25A05-P1J/7703645", 14.30, EST,
+     "https://www.digikey.com/en/products/result?keywords=GST25A05-P1J", 14.30, EST,
      "PS1. Relay modules only: 24 coils x ~72 mA = ~1.7 A worst case (all four contacts OPEN). Jameco lists it at $14.30. "
      "Needs the IEC C13 cord (item 23)"),
     ("4", "Power: panel DC jack 2.1 mm, solder lugs, threaded bushing", "Switchcraft 722A", 1, DK,
-     "https://www.digikey.com/en/products/detail/switchcraft-inc/722A/109410", 4.30, EST,
+     "https://www.digikey.com/en/products/result?keywords=722A", 4.30, EST,
      "J17, rear. Panel hole 0.313 in (8 mm). Matches the GST25A05's 2.1 mm plug"),
     ("5", "Power: toggle switch SPDT, panel mount, 1/4-40 threaded bushing, solder lugs, 5 A", "E-Switch 100SP1T1B1M1QEH", 1, DK,
-     "https://www.digikey.com/en/products/detail/e-switch/100SP1T1B1M1QEH/378819", 2.63, LISTED,
+     "https://www.digikey.com/en/products/result?keywords=100SP1T1B1M1QEH", 2.63, LISTED,
      "SW1 RELAY POWER, front; use common + one outer lug. Panel hole 6.35 mm (1/4 in). "
      "Off = all three modules unpowered = every contact on HALL"),
-    ("6", "Power: capacitor 470 µF 16 V electrolytic, radial", "Panasonic EEU-FR1C471", 3, DK,
-     "https://www.digikey.com/en/products/detail/panasonic-industry/EEU-FR1C471/2433528", 0.65, EST,
-     "C1, C2, C3: across DC+/DC- of M1, M2, M3"),
-    ("7", "Power: capacitor 100 nF 50 V ceramic, radial", "KEMET C320C104K5R5TA", 3, DK,
-     "https://www.digikey.com/en/products/detail/kemet/C320C104K5R5TA/817946", 0.32, EST,
-     "C4, C5, C6: next to C1, C2, C3"),
+    ("6", "Power: capacitor 470 µF 16 V electrolytic, radial", "Nichicon UHV1C471MPD1TA", 3, DK,
+     "https://www.digikey.com/en/products/result?keywords=UHV1C471MPD1TA", 0.84, LISTED,
+     "C1, C2, C3: across DC+/DC- of M1, M2, M3. Replaces Panasonic EEU-FR1C471 (backordered to Feb 2027, "
+     "Digi-Key 2026-12-14); any 470 µF >= 10 V radial electrolytic works here (bulk decoupling of the 5 V coil supply)"),
+    ("7", "Power: capacitor 100 nF (0.1 µF) 50 V ceramic X7R, radial", "KEMET C320C104K5R5TA", 3, DK,
+     "https://www.digikey.com/en/products/result?keywords=C320C104K5R5TA", 0.32, EST,
+     "C4, C5, C6: next to C1, C2, C3. The old link (Digi-Key product 817946) opened C315C223M5U5TA, a 22 nF part, "
+     "now backordered; do NOT order that or its 22 nF substitutes. Any 100 nF (code 104), >= 16 V, X7R radial "
+     "ceramic works here (supply decoupling), e.g. Vishay K104K15X7RF5TL2 or TDK FG28X7R1H104KNT06: "
+     "check value and stock at order"),
     # 8 -- resistors
     ("8", "Passives: resistors, metal film 1 %, 1/4 W", "", None, "", "", None, "", "Order the values below"),
     ("8.1", "Resistor 1.0 kΩ", "Yageo MFR-25FRF52-1K", 6, DK,
-     "https://www.digikey.com/en/products/detail/yageo/MFR-25FRF52-1K/14891", 0.10, LISTED, "R1-R3 and R6 LED series + spares"),
+     "https://www.digikey.com/en/products/result?keywords=MFR-25FRF52-1K", 0.10, LISTED, "R1-R3 and R6 LED series + spares"),
     ("8.2", "Resistor 10 kΩ", "Yageo MFR-25FBF52-10K", 4, DK,
-     "https://www.digikey.com/en/products/detail/yageo/MFR-25FBF52-10K/13219", 0.10, EST,
+     "https://www.digikey.com/en/products/result?keywords=MFR-25FBF52-10K", 0.10, EST,
      "R4, R5 power-sense divider to A0 + spares"),
     # 9 -- front and rear panel
     ("9", "Panel: BNC bulkhead jack 50 Ω, ground ISOLATED from the chassis, solder cup, PTFE",
      "Mueller Electric BU-P3778", 17, DK,
-     "https://www.digikey.com/en/products/detail/mueller-electric-co/BU-P3778/4481746", 5.43, LISTED,
+     "https://www.digikey.com/en/products/result?keywords=BU-P3778", 5.43, LISTED,
      "J1-J4 STAGE (front); J5-J8 HALL, J9-J12 DLTS, J13-J16 AUX (rear); 1 spare. Price at the 10+ break. "
      "Panel hole 0.375 in (9.52 mm) round, panels up to 0.25 in; insulated flange 12 mm. "
      "Isolated is required: the shields are switched, so they must not touch the case"),
     ("10", "Panel: LED 5 mm green, diffused", "Lumex SSL-LX5093GD", 1, DK,
-     "https://www.digikey.com/en/products/detail/lumex-opto-components-inc/SSL-LX5093GD/270896", 0.27, EST, "LED1 HALL"),
+     "https://www.digikey.com/en/products/result?keywords=SSL-LX5093GD", 0.27, EST, "LED1 HALL"),
     ("11", "Panel: LED 5 mm blue, diffused", "Lumex SSL-LX5093USBD", 1, DK,
-     "https://www.digikey.com/en/products/detail/lumex-opto-components-inc/SSL-LX5093USBD/468025", 1.36, LISTED, "LED2 DLTS"),
+     "https://www.digikey.com/en/products/result?keywords=SSL-LX5093USBD", 1.36, LISTED, "LED2 DLTS"),
     ("12", "Panel: LED 5 mm yellow, diffused", "Lumex SSL-LX5093YD", 1, DK,
-     "https://www.digikey.com/en/products/detail/lumex-opto-components-inc/SSL-LX5093YD/270914", 0.30, EST, "LED3 AUX"),
+     "https://www.digikey.com/en/products/result?keywords=SSL-LX5093YD", 0.30, EST, "LED3 AUX"),
     ("12.1", "Panel: LED 5 mm red, diffused", "Lumex SSL-LX5093ID", 1, DK,
-     "https://www.digikey.com/en/products/detail/lumex-opto-components-inc/SSL-LX5093ID/270905", 0.30, EST,
+     "https://www.digikey.com/en/products/result?keywords=SSL-LX5093ID", 0.30, EST,
      "LED4 OPEN, driven from D13 (which also lights the Nano's own LED). Check the part number at order"),
     ("13", "Panel: 5 mm LED panel bezel/clip, black nylon", "Lumex SSH-LXH501", 4, DK,
-     "https://www.digikey.com/en/products/detail/lumex-opto-components-inc/SSH-LXH501/144813", 0.21, LISTED,
+     "https://www.digikey.com/en/products/result?keywords=SSH-LXH501", 0.21, LISTED,
      "For LED1-LED4; panel hole per its datasheet"),
     # 14 -- enclosure and mechanics
     ("14", "Enclosure: steel chassis 12 x 8 x 3 in (305 x 203 x 77 mm), open bottom", "Hammond 1441-24", 1, DK,
-     "https://www.digikey.com/en/products/detail/hammond-manufacturing/1441-24/460094", 45.00, EST,
+     "https://www.digikey.com/en/products/result?keywords=1441-24", 45.00, EST,
      "Room for M1, M2, M3 and A1 (tight: dry-fit first, BuildGuide.md 4.4); the 12 in rear panel takes the 12 rear BNCs in two rows. Digi-Key HM2733-ND"),
     ("15", "Enclosure: bottom plate 12 x 8 in, steel, for the 1441 series", "Hammond 1431-22", 1, "Hammond / distributor",
      "https://www.hammfg.com/part/1431-22", 12.00, EST,
@@ -105,19 +109,19 @@ PARTS = [
     ("17", "Enclosure: rubber grommet for a 1/2 in hole", "Keystone 745", 2, "Mouser",
      "https://www.mouser.com/ProductDetail/534-745", 0.26, LISTED, "G1 USB cable entry + spare. Panel hole 1/2 in (12.7 mm)"),
     ("17.1", "Enclosure: adhesive rubber feet, black", "3M SJ-5003 (black)", 4, DK,
-     "https://www.digikey.com/en/products/detail/3m/SJ-5003-BLACK/102573", 0.40, EST, "Under the floor"),
+     "https://www.digikey.com/en/products/result?keywords=SJ-5003-BLACK", 0.40, EST, "Under the floor"),
     ("18", "Enclosure: M4 screw, star washers, nut, ring lug + green/yellow earth wire", "any", 1,
      "local hardware store", "", 3.00, EST, "Case to earth. Never to a signal centre or shield"),
     # 19 -- wire and consumables
     ("19", "Wire: coax RG-174 50 Ω, per foot", "Ease Electronics 9212680B0004", 30, DK,
-     "https://www.digikey.com/en/products/detail/ease-electronics/9212680B0004/24390530", 2.02, LISTED,
+     "https://www.digikey.com/en/products/result?keywords=9212680B0004", 2.02, LISTED,
      "24 runs x ~30 cm (~24 ft) + spare. Sold per foot; price at the 10+ break"),
     ("20", "Wire: bootlace ferrule kit, 26/24/22/20/18 AWG, 30 each (150 pcs)", "American Electrical 161025", 2, DK,
-     "https://www.digikey.com/en/products/detail/american-electrical-inc/161025/266512", 31.45, LISTED,
+     "https://www.digikey.com/en/products/result?keywords=161025", 31.45, LISTED,
      "64 relay-terminal ends: 32 RG-174 centres (26 AWG) and 32 braid pigtails (24 AWG); one kit has 30 of each, so two kits; 22/20 AWG for hook-up wire "
      "and for the two jumper wires that share one Nano terminal. Needs a ferrule crimper (lab stock)"),
     ("20.1", "Wire: lever connector, 5-way", "Wago 221-415", 5, DK,
-     "https://www.digikey.com/en/products/detail/wago-corporation/221-415/13549457", 1.20, EST,
+     "https://www.digikey.com/en/products/result?keywords=221-415", 1.20, EST,
      "+5V_SW bus (one connector) and 0 V bus (two linked connectors) + 2 spares"),
     ("21", "Wire: hook-up wire 22 AWG solid, 6-colour set", "Adafruit 1311", 1, "Adafruit",
      "https://www.adafruit.com/product/1311", 15.95, EST, "Power, LEDs, ground. Skip if the lab has 22 AWG wire"),
@@ -129,7 +133,7 @@ PARTS = [
     ("22", "Cable: USB A to mini-B, data, 1 m", "Adafruit 260", 1, "Adafruit",
      "https://www.adafruit.com/product/260", 3.95, EST, "Nano to the PC / USB hub"),
     ("23", "Cable: power cord NEMA 5-15P to IEC C13, 6.56 ft", "Qualtek 312007-01", 1, DK,
-     "https://www.digikey.com/en/products/detail/qualtek/312007-01/183381", 5.38, EST, "For PS1. Skip if the lab has one"),
+     "https://www.digikey.com/en/products/result?keywords=312007-01", 5.38, EST, "For PS1. Skip if the lab has one"),
 ]
 
 HEAD = ["Item", "Part name", "Part number", "Qty", "Supplier", "Web page",
