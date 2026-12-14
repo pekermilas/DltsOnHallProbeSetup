@@ -1,5 +1,8 @@
-"""HDS-4 selector driver, revision 4 (Hall / DLTS / AUX; StandardFirmata + pyfirmata2,
-the same structure as HallProbe_Software/switchBox.py), against a fake pyfirmata2 board."""
+"""HDS-4 selector driver, revision 5 (Hall / DLTS / AUX / OPEN; StandardFirmata +
+pyfirmata2, the same structure as HallProbe_Software/switchBox.py), against a fake
+pyfirmata2 board."""
+import itertools
+
 import pytest
 
 import hallDltsSelector_Control as hdsC
@@ -11,6 +14,15 @@ class FakePin:
         self.value = None
         self.callback = None
         self.reporting = False
+        self.modes = []                      # modes set from Python (SET_PIN_MODE messages)
+
+    @property
+    def mode(self):
+        return self.modes[-1] if self.modes else None
+
+    @mode.setter
+    def mode(self, m):
+        self.modes.append(m)
 
     def write(self, value):
         self.value = value
@@ -34,11 +46,12 @@ class FakeSerial:
 class FakeBoard:
     """Stands in for pyfirmata2.Arduino: StandardFirmata boots with every pin LOW."""
 
-    def __init__(self, port):
+    def __init__(self, port, layout=None):
         self.port = port
+        self.layout = layout
         self.writes = []
         self.digital = [FakePin(self.writes, n) for n in range(20)]
-        self.analog = [FakePin(self.writes, 100 + n) for n in range(6)]
+        self.analog = [FakePin(self.writes, 100 + n) for n in range(8)]
         self.sp = FakeSerial()
         self.sampling = None
         self.exited = False
@@ -63,27 +76,48 @@ def sel():
 
 
 def relay_levels(s):
-    """{contact: (K1 level, K2 level)} as last written to the board."""
-    return {c: (s.board.digital[s.K1_PINS[c]].value, s.board.digital[s.K2_PINS[c]].value)
-            for c in s.CONTACTS}
+    """{contact: (K1, K2, K3) levels} as last written to the board."""
+    return {c: tuple(s.board.digital[p].value for p in s._relay_pins(c)) for c in s.CONTACTS}
 
 
 def leds(s):
     return {n: s.board.digital[p].value for n, p in s.LED_PINS.items()}
 
 
+def path_of(levels):
+    """Where a contact is routed for relay levels (K1, K2, K3): the first released relay decides."""
+    for k, pos in zip(levels, 'ABC'):
+        if not k:
+            return pos
+    return 'D'
+
+
+ALL = {'hall': 'A', 'dlts': 'B', 'aux': 'C', 'open': 'D'}
+LEVELS = {'A': (0, 0, 0), 'B': (1, 0, 0), 'C': (1, 1, 0), 'D': (1, 1, 1)}
+
+
 def test_pin_plan_is_disjoint_and_fits_a_nano():
     s = make()
-    pins = list(s.K1_PINS.values()) + list(s.K2_PINS.values()) + list(s.LED_PINS.values())
-    assert len(set(pins)) == len(pins) == 11
-    assert all(2 <= p <= 13 for p in pins)        # D0/D1 are the serial port
+    pins = (list(s.K1_PINS.values()) + list(s.K2_PINS.values()) + list(s.K3_PINS.values())
+            + list(s.LED_PINS.values()))
+    assert len(set(pins)) == len(pins) == 16
+    assert all(2 <= p <= 19 for p in pins)                # D0/D1 are the serial port
+    assert s.POWER_SENSE_PIN + 14 not in pins             # A0 stays the analog power sense
+    assert set(s.K3_PINS.values()) == {15, 16, 17, 18}    # A1-A4
+
+
+def test_connect_uses_the_full_layout_and_makes_a1_a4_outputs(sel):
+    assert sel.board.layout['digital'] == tuple(range(20))
+    for p in sel.K3_PINS.values():
+        assert sel.board.digital[p].mode == hdsC.OUTPUT
+    assert sel.board.digital[14].modes == []              # A0 is left alone
 
 
 def test_connect_puts_every_contact_on_hall(sel):
     assert sel.connected and sel.board.port == 'COM8'
-    assert relay_levels(sel) == dict.fromkeys(hdsC.CONTACTS, (0, 0))
+    assert relay_levels(sel) == dict.fromkeys(hdsC.CONTACTS, (0, 0, 0))
     assert sel.get_mode() == 'hall'
-    assert leds(sel) == {'hall': 1, 'dlts': 0, 'aux': 0}
+    assert leds(sel) == {'hall': 1, 'dlts': 0, 'aux': 0, 'open': 0}
 
 
 def test_connect_starts_power_sensing(sel):
@@ -98,89 +132,96 @@ def test_connect_starts_power_sensing(sel):
 
 def test_configurations_table():
     s = make()
-    assert s.configurations('hall') == dict.fromkeys(hdsC.CONTACTS, 'A')
-    assert s.configurations('DLTS') == dict.fromkeys(hdsC.CONTACTS, 'B')
-    assert s.configurations('aux') == dict.fromkeys(hdsC.CONTACTS, 'C')
+    for mode, pos in ALL.items():
+        assert s.configurations(mode.upper()) == dict.fromkeys(hdsC.CONTACTS, pos)
     with pytest.raises(ValueError):
-        s.configurations('open')
+        s.configurations('both')
 
 
-def test_set_pins_maps_positions_to_both_relay_lines():
+def test_set_pins_maps_positions_to_three_relay_lines():
     s = make()
-    pinsDict, pinMap = s.set_pins({'P1': 'B', 'P3': 'c', 'P4': 'aux'})
-    assert pinMap == {'P1': 'B', 'P2': 'A', 'P3': 'C', 'P4': 'C'}
-    # K1: D2-D5, K2: D6-D9
-    assert pinsDict == {2: 1, 6: 0, 3: 0, 7: 0, 4: 1, 8: 1, 5: 1, 9: 1}
+    pinsDict, pinMap = s.set_pins({'P1': 'B', 'P2': 'open', 'P3': 'c'})
+    assert pinMap == {'P1': 'B', 'P2': 'D', 'P3': 'C', 'P4': 'A'}
+    # K1: D2-D5, K2: D6-D9, K3: A1-A4 (15-18)
+    assert pinsDict == {2: 1, 6: 0, 15: 0,
+                        3: 1, 7: 1, 16: 1,
+                        4: 1, 8: 1, 17: 0,
+                        5: 0, 9: 0, 18: 0}
     with pytest.raises(ValueError):
         s.set_pins({'P5': 'A'})
     with pytest.raises(ValueError):
-        s.set_pins({'P1': 'OPEN'})
+        s.set_pins({'P1': 'E'})
 
 
-@pytest.mark.parametrize('mode, levels, led', [
-    ('dlts', (1, 0), {'hall': 0, 'dlts': 1, 'aux': 0}),
-    ('aux', (1, 1), {'hall': 0, 'dlts': 0, 'aux': 1}),
-    ('hall', (0, 0), {'hall': 1, 'dlts': 0, 'aux': 0}),
-])
-def test_modes(sel, mode, levels, led):
+@pytest.mark.parametrize('mode', list(ALL))
+def test_modes(sel, mode):
+    sel.set_mode('dlts' if mode == 'hall' else 'hall')
     sel.set_mode(mode)
-    assert relay_levels(sel) == dict.fromkeys(hdsC.CONTACTS, levels)
-    assert sel.get_mode() == mode and leds(sel) == led
+    assert relay_levels(sel) == dict.fromkeys(hdsC.CONTACTS, LEVELS[ALL[mode]])
+    assert sel.get_mode() == mode
+    assert leds(sel) == {m: int(m == mode) for m in ALL}
 
 
 def test_single_channels_and_mixed(sel):
     sel.set_mode('dlts')
-    sel.set_channel(4, 'A')
-    assert sel.get_state()['P4'] == 'A' and sel.get_mode() == 'mixed'
-    assert relay_levels(sel)['P4'] == (0, 0)
+    sel.set_channel(4, 'open')
+    assert sel.get_state()['P4'] == 'D' and sel.get_mode() == 'mixed'
+    assert relay_levels(sel)['P4'] == (1, 1, 1)
     sel.set_channel('P1', 'aux')
-    assert relay_levels(sel)['P1'] == (1, 1)
-    assert leds(sel) == {'hall': 1, 'dlts': 1, 'aux': 1}
-    sel.set_channel('P4', 'B')
-    sel.set_channel('p1', 'dlts')
-    assert sel.get_mode() == 'dlts'
+    sel.set_channel('p2', 'A')
+    assert relay_levels(sel)['P1'] == (1, 1, 0)
+    assert leds(sel) == {'hall': 1, 'dlts': 1, 'aux': 1, 'open': 1}
+    assert 'nothing (OPEN)' in sel.routing_table()
 
 
-def _order(board, start):
-    """Pins written after index `start`, in order, relay lines only."""
-    return [n for n, _ in board.writes[start:] if 2 <= n <= 9]
-
-
-def test_hall_to_aux_sets_k2_before_k1(sel):
+@pytest.mark.parametrize('start, target', list(itertools.product('ABCD', repeat=2)))
+def test_every_move_goes_straight_to_the_new_path(start, target):
+    """Replay every write of a move: the contact is only ever on its old path or
+    its new one, never on a third (e.g. Hall -> OPEN never touches DLTS or AUX)."""
     sleeps = []
-    sel.sleep = sleeps.append
-    start = len(sel.board.writes)
-    sel.set_channel(1, 'C')
-    order = _order(sel.board, start)
-    assert order.index(6) < order.index(2)        # K2 (D6) before K1 (D2)
-    assert sleeps == [sel.SETTLE_S]
+    s = make(sleeps)
+    s.connect_arduino('COM8')
+    s.set_channel(2, start)
+    sleeps.clear()
+    begin = len(s.board.writes)
+    s.set_channel(2, target)
+    levels = list(LEVELS[start])
+    seen = {path_of(levels)}
+    pins = s._relay_pins('P2')
+    for pin, level in s.board.writes[begin:]:
+        if pin in pins:
+            levels[pins.index(pin)] = level
+            seen.add(path_of(levels))
+    assert tuple(levels) == LEVELS[target]
+    assert seen <= {start, target}, f'{start} -> {target} passed through {seen - {start, target}}'
+    # one settle per extra relay stage that changes
+    changed = sum(a != b for a, b in zip(LEVELS[start], LEVELS[target]))
+    assert len(sleeps) == max(changed - 1, 0)
 
 
-def test_aux_to_hall_releases_k1_before_k2(sel):
-    sel.set_channel(1, 'C')
-    start = len(sel.board.writes)
+def test_hall_to_open_energizes_deepest_first(sel):
+    begin = len(sel.board.writes)
+    sel.set_channel(1, 'D')
+    order = [n for n, _ in sel.board.writes[begin:] if n in (2, 6, 15)]
+    assert order == [15, 6, 2]                    # K3, then K2, then K1
+
+
+def test_open_to_hall_releases_shallowest_first(sel):
+    sel.set_channel(1, 'D')
+    begin = len(sel.board.writes)
     sel.set_channel(1, 'A')
-    order = _order(sel.board, start)
-    assert order.index(2) < order.index(6)        # K1 (D2) released before K2 (D6)
-    assert relay_levels(sel)['P1'] == (0, 0)
+    order = [n for n, _ in sel.board.writes[begin:] if n in (2, 6, 15)]
+    assert order[0] == 2                          # K1 first: back on Hall at once
 
 
-def test_never_passes_through_dlts_between_hall_and_aux(sel):
-    """Replay every write: at no point is a contact routed to DLTS (K1 on, K2 off)
-    while moving between HALL and AUX."""
-    for target in ('C', 'A', 'C', 'A'):
-        start = len(sel.board.writes)
-        before = dict(relay_levels(sel))
-        sel.set_channel(2, target)
-        k1, k2 = before['P2']
-        for pin, level in sel.board.writes[start:]:
-            if pin == sel.K1_PINS['P2']:
-                k1 = level
-            elif pin == sel.K2_PINS['P2']:
-                k2 = level
-            else:
-                continue
-            assert (k1, k2) != (1, 0), f'passed through DLTS on the way to {target}'
+def test_all_four_contacts_move_together_in_three_steps():
+    sleeps = []
+    s = make(sleeps)
+    s.connect_arduino('COM8')
+    sleeps.clear()
+    s.set_mode('open')
+    assert sleeps == [s.SETTLE_S, s.SETTLE_S]
+    assert relay_levels(s) == dict.fromkeys(hdsC.CONTACTS, (1, 1, 1))
 
 
 def test_bad_arguments_write_nothing(sel):
@@ -190,17 +231,17 @@ def test_bad_arguments_write_nothing(sel):
     with pytest.raises(ValueError):
         sel.set_channel(5, 'A')
     with pytest.raises(ValueError):
-        sel.set_channel(1, 'D')
+        sel.set_channel(1, 'E')
     assert len(sel.board.writes) == before
 
 
 def test_require_mode(sel):
     assert 'HALL mode, not DLTS' in sel.require_mode('dlts')
     assert sel.require_mode('hall') is None
-    for mode in ('dlts', 'aux'):
+    for mode in ('dlts', 'aux', 'open'):
         sel.set_mode(mode)
         assert sel.require_mode(mode) is None     # power unknown: not blocked
-        sel.board.analog[0].callback(0.0)         # RELAY POWER off
+        sel.board.analog[0].callback(0.0)         # RELAY POWER off: everything is on Hall
         assert 'RELAY POWER' in sel.require_mode(mode)
         sel.board.analog[0].callback(1.0)
         assert sel.require_mode(mode) is None
@@ -209,45 +250,46 @@ def test_require_mode(sel):
 def test_not_connected():
     s = make()
     with pytest.raises(RuntimeError, match='not connected'):
-        s.set_mode('dlts')
+        s.set_mode('open')
     assert 'not connected' in s.require_mode('dlts')
     assert s.connect_arduino('') == -1
 
 
 def test_disconnect_leaves_routing_unless_asked(sel):
-    sel.set_mode('aux')
+    sel.set_mode('open')
     board = sel.board
     sel.disconn_arduino()
     assert board.exited and board.sp.closed and not sel.connected
-    assert board.digital[2].value == 1 and board.digital[6].value == 1   # left on AUX
+    assert [board.digital[p].value for p in (2, 6, 15)] == [1, 1, 1]   # left OPEN
 
     s = make()
     s.connect_arduino('COM8')
-    s.set_mode('aux')
+    s.set_mode('open')
     board = s.board
     s.disconn_arduino(to_hall=True)
-    assert board.digital[2].value == 0 and board.digital[6].value == 0 and not s.connected
+    assert [board.digital[p].value for p in (2, 6, 15)] == [0, 0, 0] and not s.connected
 
 
 def test_reconnect_resets_the_record_to_hall(sel):
-    sel.set_mode('aux')
+    sel.set_mode('open')
     sel.disconn_arduino()
     sel.connect_arduino('COM8')                   # a new board boots LOW = Hall
     assert sel.get_mode() == 'hall'
-    assert relay_levels(sel) == dict.fromkeys(hdsC.CONTACTS, (0, 0))
+    assert relay_levels(sel) == dict.fromkeys(hdsC.CONTACTS, (0, 0, 0))
 
 
 def test_routing_table_names_the_cabling(sel):
     sel.set_channel(1, 'B')
     sel.set_channel(2, 'C')
+    sel.set_channel(3, 'D')
     table = sel.routing_table()
-    assert 'HCUR' in table and 'switch box' in table and 'OCVD box' in table
+    assert 'HCUR' in table and 'switch box' in table and 'OCVD box' in table and 'OPEN' in table
 
 
 def test_module_wrappers_use_the_singleton(monkeypatch):
     monkeypatch.setattr(hdsC, 'selector', make())
     assert hdsC.connect_arduino('COM8') == 0
-    hdsC.set_mode('aux')
-    assert hdsC.get_mode() == 'aux' and hdsC.require_mode('aux') is None
+    hdsC.set_mode('open')
+    assert hdsC.get_mode() == 'open' and hdsC.require_mode('open') is None
     hdsC.disconn_arduino(to_hall=True)
     assert hdsC.get_state() == dict.fromkeys(hdsC.CONTACTS, 'A')

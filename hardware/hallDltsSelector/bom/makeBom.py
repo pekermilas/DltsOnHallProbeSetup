@@ -1,11 +1,13 @@
-"""Parts list for the HDS-4 selector, revision 4: 16 relays, three states per contact, BNC jacks.
+"""Parts list for the HDS-4 selector, revision 5: 24 relays, four states per contact, BNC jacks.
 
-Each stage contact P1-P4 goes to HALL, DLTS or AUX (the OCVD box now, later methods too).
-Per contact, two changeover relay pairs in cascade (centre + shield switched together):
+Each stage contact P1-P4 goes to HALL, DLTS, AUX (the OCVD box now, later methods too) or
+OPEN (connected to nothing, for troubleshooting a set-up).
+Per contact, three changeover relay pairs in cascade (centre + shield switched together):
   K1 pair: released = HALL, energized = on to K2
-  K2 pair: released = DLTS, energized = AUX
-No relay power = every contact on HALL. 4 contacts x 2 pairs x 2 relays = 16 relays,
-on two 8-channel HIGH-level-trigger modules: module 1 = all K1 relays, module 2 = all K2 relays.
+  K2 pair: released = DLTS, energized = on to K3
+  K3 pair: released = AUX,  energized = OPEN (NO terminals left empty)
+No relay power = every contact on HALL. 4 contacts x 3 pairs x 2 relays = 24 relays,
+on three 8-channel HIGH-level-trigger modules: M1 = all K1, M2 = all K2, M3 = all K3 relays.
 
 Same layout as the time tagger's list (PulseODMRSoftware/timetaggerHardware/bom/makeBom.py):
 Item | Part name | Part number | Qty | Supplier | Web page | Unit price | Extended | Price basis | Notes.
@@ -21,7 +23,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATE = "2026-12-03"
+DATE = "2026-12-14"
 LISTED = f"listed {DATE}"
 EST = f"estimate {DATE} — check at order"
 BUDGET_NOTE = "Before shipping and tax"
@@ -34,12 +36,12 @@ PARTS = [
     # 1 -- control and relays
     ("1", "Control: Arduino Nano (ATmega328P), USB mini-B", "Arduino A000005", 1, DK,
      "https://www.digikey.com/en/products/detail/arduino/A000005/2638989", 25.70, LISTED,
-     "A1. Stock StandardFirmata. D2-D5 = K1 lines, D6-D9 = K2 lines, D10-D12 LEDs, A0 power sense"),
-    ("2", "Relays: 16 relays (SRD-05VDC-SL-C, 5 V SPDT) on two 8-channel modules + 1 spare module; red board with "
+     "A1. Stock StandardFirmata. D2-D5 = K1 lines, D6-D9 = K2 lines, A1-A4 = K3 lines, D10-D13 LEDs, A0 power sense"),
+    ("2", "Relays: 24 relays (SRD-05VDC-SL-C, 5 V SPDT) on three 8-channel modules + 1 spare module; red board with "
           "a HIGH/LOW trigger jumper per channel (yellow jumper blocks) and DC+/DC- power",
-     "UHUZZ 5V Relay Module 1 Pack, 8 Channel, Optocoupler Isolation, High Low Level Trigger (ASIN B0HDHJCD1J)", 3, AMZ,
+     "UHUZZ 5V Relay Module 1 Pack, 8 Channel, Optocoupler Isolation, High Low Level Trigger (ASIN B0HDHJCD1J)", 4, AMZ,
      "https://www.amazon.com/dp/B0HDHJCD1J", 9.99, LISTED,
-     "Choose 'Set name: 8 Channel'. M1 = the 8 K1 relays, M2 = the 8 K2 relays, third = spare. "
+     "Choose 'Set name: 8 Channel'. M1 = the 8 K1 relays, M2 = the 8 K2 relays, M3 = the 8 K3 relays, fourth = spare. "
      "Checked from the listing photos: 5 V SRD-05VDC-SL-C relays, per-channel trigger jumpers, NO/COM/NC screw terminals. "
      "Do NOT substitute the ELEGOO 8-channel board (B09ZQRLD95): its inputs are active-low (JD-VCC style)"),
     ("2.1", "Control: Arduino Nano Screw Terminal Adapter", "Arduino ASX00037", 1, DK,
@@ -48,7 +50,7 @@ PARTS = [
     # 3 -- power
     ("3", "Power: 5 V 4 A desktop supply, 2.1 mm plug, IEC C14 inlet", "Mean Well GST25A05-P1J", 1, DK,
      "https://www.digikey.com/en/products/detail/mean-well-usa-inc/GST25A05-P1J/7703645", 14.30, EST,
-     "PS1. Relay modules only: 16 coils x ~72 mA = ~1.2 A worst case. Jameco lists it at $14.30. "
+     "PS1. Relay modules only: 24 coils x ~72 mA = ~1.7 A worst case (all four contacts OPEN). Jameco lists it at $14.30. "
      "Needs the IEC C13 cord (item 23)"),
     ("4", "Power: panel DC jack 2.1 mm, solder lugs, threaded bushing", "Switchcraft 722A", 1, DK,
      "https://www.digikey.com/en/products/detail/switchcraft-inc/722A/109410", 4.30, EST,
@@ -56,17 +58,17 @@ PARTS = [
     ("5", "Power: toggle switch SPDT, panel mount, 1/4-40 threaded bushing, solder lugs, 5 A", "E-Switch 100SP1T1B1M1QEH", 1, DK,
      "https://www.digikey.com/en/products/detail/e-switch/100SP1T1B1M1QEH/378819", 2.63, LISTED,
      "SW1 RELAY POWER, front; use common + one outer lug. Panel hole 6.35 mm (1/4 in). "
-     "Off = both modules unpowered = every contact on HALL"),
-    ("6", "Power: capacitor 470 µF 16 V electrolytic, radial", "Panasonic EEU-FR1C471", 2, DK,
+     "Off = all three modules unpowered = every contact on HALL"),
+    ("6", "Power: capacitor 470 µF 16 V electrolytic, radial", "Panasonic EEU-FR1C471", 3, DK,
      "https://www.digikey.com/en/products/detail/panasonic-industry/EEU-FR1C471/2433528", 0.65, EST,
-     "C1, C2: across DC+/DC- of each module"),
-    ("7", "Power: capacitor 100 nF 50 V ceramic, radial", "KEMET C320C104K5R5TA", 2, DK,
+     "C1, C2, C3: across DC+/DC- of M1, M2, M3"),
+    ("7", "Power: capacitor 100 nF 50 V ceramic, radial", "KEMET C320C104K5R5TA", 3, DK,
      "https://www.digikey.com/en/products/detail/kemet/C320C104K5R5TA/817946", 0.32, EST,
-     "C3, C4: next to C1, C2"),
+     "C4, C5, C6: next to C1, C2, C3"),
     # 8 -- resistors
     ("8", "Passives: resistors, metal film 1 %, 1/4 W", "", None, "", "", None, "", "Order the values below"),
-    ("8.1", "Resistor 1.0 kΩ", "Yageo MFR-25FRF52-1K", 5, DK,
-     "https://www.digikey.com/en/products/detail/yageo/MFR-25FRF52-1K/14891", 0.10, LISTED, "R1-R3 LED series + spares"),
+    ("8.1", "Resistor 1.0 kΩ", "Yageo MFR-25FRF52-1K", 6, DK,
+     "https://www.digikey.com/en/products/detail/yageo/MFR-25FRF52-1K/14891", 0.10, LISTED, "R1-R3 and R6 LED series + spares"),
     ("8.2", "Resistor 10 kΩ", "Yageo MFR-25FBF52-10K", 4, DK,
      "https://www.digikey.com/en/products/detail/yageo/MFR-25FBF52-10K/13219", 0.10, EST,
      "R4, R5 power-sense divider to A0 + spares"),
@@ -83,20 +85,23 @@ PARTS = [
      "https://www.digikey.com/en/products/detail/lumex-opto-components-inc/SSL-LX5093USBD/468025", 1.36, LISTED, "LED2 DLTS"),
     ("12", "Panel: LED 5 mm yellow, diffused", "Lumex SSL-LX5093YD", 1, DK,
      "https://www.digikey.com/en/products/detail/lumex-opto-components-inc/SSL-LX5093YD/270914", 0.30, EST, "LED3 AUX"),
-    ("13", "Panel: 5 mm LED panel bezel/clip, black nylon", "Lumex SSH-LXH501", 3, DK,
+    ("12.1", "Panel: LED 5 mm red, diffused", "Lumex SSL-LX5093ID", 1, DK,
+     "https://www.digikey.com/en/products/detail/lumex-opto-components-inc/SSL-LX5093ID/270905", 0.30, EST,
+     "LED4 OPEN, driven from D13 (which also lights the Nano's own LED). Check the part number at order"),
+    ("13", "Panel: 5 mm LED panel bezel/clip, black nylon", "Lumex SSH-LXH501", 4, DK,
      "https://www.digikey.com/en/products/detail/lumex-opto-components-inc/SSH-LXH501/144813", 0.21, LISTED,
-     "For LED1-LED3; panel hole per its datasheet"),
+     "For LED1-LED4; panel hole per its datasheet"),
     # 14 -- enclosure and mechanics
     ("14", "Enclosure: steel chassis 12 x 8 x 3 in (305 x 203 x 77 mm), open bottom", "Hammond 1441-24", 1, DK,
      "https://www.digikey.com/en/products/detail/hammond-manufacturing/1441-24/460094", 45.00, EST,
-     "Room for M1, M2 and A1; the 12 in rear panel takes the 12 rear BNCs in two rows. Digi-Key HM2733-ND"),
+     "Room for M1, M2, M3 and A1 (tight: dry-fit first, BuildGuide.md 4.4); the 12 in rear panel takes the 12 rear BNCs in two rows. Digi-Key HM2733-ND"),
     ("15", "Enclosure: bottom plate 12 x 8 in, steel, for the 1441 series", "Hammond 1431-22", 1, "Hammond / distributor",
      "https://www.hammfg.com/part/1431-22", 12.00, EST,
      "Hammond lists 1431-22 as the 12 x 8 in (305 x 203 mm) cover for 1441-series steel chassis, which fits the "
      "1441-24's 12 x 8 footprint (there is no 1431-24). Used as the lid"),
     ("16", "Enclosure: nylon M3 screw and standoff set (420 pcs)", "Adafruit 4685", 1, "Adafruit",
      "https://www.adafruit.com/product/4685", 16.95, EST,
-     "M1, M2 (3.1 mm holes) and the Nano adapter (3.2 mm holes) off the floor"),
+     "M1, M2, M3 (3.1 mm holes) and the Nano adapter (3.2 mm holes) off the floor"),
     ("17", "Enclosure: rubber grommet for a 1/2 in hole", "Keystone 745", 2, "Mouser",
      "https://www.mouser.com/ProductDetail/534-745", 0.26, LISTED, "G1 USB cable entry + spare. Panel hole 1/2 in (12.7 mm)"),
     ("17.1", "Enclosure: adhesive rubber feet, black", "3M SJ-5003 (black)", 4, DK,
@@ -104,16 +109,16 @@ PARTS = [
     ("18", "Enclosure: M4 screw, star washers, nut, ring lug + green/yellow earth wire", "any", 1,
      "local hardware store", "", 3.00, EST, "Case to earth. Never to a signal centre or shield"),
     # 19 -- wire and consumables
-    ("19", "Wire: coax RG-174 50 Ω, per foot", "Ease Electronics 9212680B0004", 25, DK,
+    ("19", "Wire: coax RG-174 50 Ω, per foot", "Ease Electronics 9212680B0004", 30, DK,
      "https://www.digikey.com/en/products/detail/ease-electronics/9212680B0004/24390530", 2.02, LISTED,
-     "20 runs x ~30 cm (~20 ft) + spare. Sold per foot; price at the 10+ break"),
-    ("20", "Wire: bootlace ferrule kit, 26/24/22/20/18 AWG, 30 each (150 pcs)", "American Electrical 161025", 1, DK,
+     "24 runs x ~30 cm (~24 ft) + spare. Sold per foot; price at the 10+ break"),
+    ("20", "Wire: bootlace ferrule kit, 26/24/22/20/18 AWG, 30 each (150 pcs)", "American Electrical 161025", 2, DK,
      "https://www.digikey.com/en/products/detail/american-electrical-inc/161025/266512", 31.45, LISTED,
-     "48 relay-terminal ends: 24 RG-174 centres (26 AWG), 24 braid pigtails (24 AWG); 22/20 AWG for hook-up wire "
+     "64 relay-terminal ends: 32 RG-174 centres (26 AWG) and 32 braid pigtails (24 AWG); one kit has 30 of each, so two kits; 22/20 AWG for hook-up wire "
      "and for the two jumper wires that share one Nano terminal. Needs a ferrule crimper (lab stock)"),
-    ("20.1", "Wire: lever connector, 5-way", "Wago 221-415", 4, DK,
+    ("20.1", "Wire: lever connector, 5-way", "Wago 221-415", 5, DK,
      "https://www.digikey.com/en/products/detail/wago-corporation/221-415/13549457", 1.20, EST,
-     "+5V_SW bus and 0 V bus inside the box + 2 spares"),
+     "+5V_SW bus (one connector) and 0 V bus (two linked connectors) + 2 spares"),
     ("21", "Wire: hook-up wire 22 AWG solid, 6-colour set", "Adafruit 1311", 1, "Adafruit",
      "https://www.adafruit.com/product/1311", 15.95, EST, "Power, LEDs, ground. Skip if the lab has 22 AWG wire"),
     ("21.1", "Wire: female-female jumper wires, 40 x 6 in", "Adafruit 266", 1, "Adafruit",
@@ -175,7 +180,7 @@ def parts_for(suppliers):
     return out
 
 
-def write_xlsx(path, parts=PARTS, title="Parts list rev 4",
+def write_xlsx(path, parts=PARTS, title="Parts list rev 5",
                subtotals=("Digi-Key", "Adafruit", "Amazon", "Mouser")):
     wb = Workbook()
     ws = wb.active

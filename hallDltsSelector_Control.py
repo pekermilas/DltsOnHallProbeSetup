@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-HDS-4 selector (hardware/hallDltsSelector/), revision 4: the planned relay box
+HDS-4 selector (hardware/hallDltsSelector/), revision 5: the planned relay box
 that replaces the four manual A/B boxes between the Instec stage contacts
-P1-P4 and the instruments, and adds a third path, AUX.
+P1-P4 and the instruments, with a third path (AUX) and a "not connected" state.
 
 Built and driven the same way as the Hall software's switch box
 (HallProbe_Software/switchBox.py): an Arduino running the stock
@@ -14,61 +14,77 @@ writes them with arduino.digital[pin].write().
                  - also every contact's state with no relay power / at boot
     position B = DLTS  (MFIA: P1 HCUR, P2 LCUR, P3 LPOT, P4 free)
     position C = AUX   (the OCVD box now; any later method that plugs in there)
+    position D = OPEN  (connected to nothing: for troubleshooting a set-up)
 
-Each contact has two changeover relay pairs in cascade, each pair switching
+Each contact has three changeover relay pairs in cascade, each pair switching
 the centre conductor and the shield together:
 
     K1 pair: released = HALL,  energized = on to K2
-    K2 pair: released = DLTS,  energized = AUX
+    K2 pair: released = DLTS,  energized = on to K3
+    K3 pair: released = AUX,   energized = OPEN (NO terminals left empty)
 
-    position   K1 line   K2 line
-    A (Hall)   LOW       LOW
-    B (DLTS)   HIGH      LOW
-    C (AUX)    HIGH      HIGH
+    position   K1 line   K2 line   K3 line
+    A (Hall)   LOW       LOW       LOW
+    B (DLTS)   HIGH      LOW       LOW
+    C (AUX)    HIGH      HIGH      LOW
+    D (OPEN)   HIGH      HIGH      HIGH
 
-Changeover contacts break before they make, so a contact is never on two
-paths at once. set_state() also orders the writes so that a contact moving
-between HALL and AUX never passes through DLTS: going away from Hall, K2 is
-set first (it is not connected to the stage yet), then K1; going to Hall, K1
-is released first, then K2. SETTLE_S separates the two steps.
+The energized relays of a contact are always K1..Kj (a prefix of the chain),
+and the first released relay decides where the contact goes. Changeover
+contacts break before they make, and set_state() orders the writes so that a
+contact goes straight from its old path to its new one, never through a third:
+relays being energized are set deepest first (they are still behind a released
+relay), relays being released are cleared shallowest first. SETTLE_S separates
+the steps (at most three).
 
-Difference from switchBox.py, for the Hall + DLTS merge: the board handle and
-the connection flag live on the object (self.board, self.connected), not in an
-app config module, so both programs can import this file.
+OPEN is a commanded state: with no relay power, at boot, or with the USB
+unplugged every contact falls back to Hall.
+
+The K3 lines use the Nano's A1-A4 as digital outputs. pyfirmata2's automatic
+set-up leaves those pins out, so the board is opened with LAYOUT (pins 0-19)
+and A1-A4 are switched to output mode on connect.
+
+Difference from switchBox.py, for the merge: the board handle and the
+connection flag live on the object (self.board, self.connected), not in an app
+config module, so every program can import this file.
 
 Example:
     import hallDltsSelector_Control as hdsC
     hdsC.connect_arduino('COM8')
-    hdsC.set_mode('aux')
-    hdsC.get_state()          # {'P1': 'C', 'P2': 'C', 'P3': 'C', 'P4': 'C'}
+    hdsC.set_mode('open')
+    hdsC.get_state()          # {'P1': 'D', 'P2': 'D', 'P3': 'D', 'P4': 'D'}
     hdsC.disconn_arduino(to_hall=True)
 """
 import time
 
-from pyfirmata2 import Arduino
+from pyfirmata2 import Arduino, OUTPUT
 
 
 class HallDltsSelector:
     CONTACTS = ('P1', 'P2', 'P3', 'P4')
-    # Arduino digital pins. Each pin drives two module inputs: the centre and
-    # the shield relay of one pair (K1 relays on module M1, K2 relays on M2).
+    # Arduino pins. Each pin drives two module inputs: the centre and the shield
+    # relay of one pair (K1 relays on module M1, K2 on M2, K3 on M3).
     K1_PINS = {'P1': 2, 'P2': 3, 'P3': 4, 'P4': 5}
     K2_PINS = {'P1': 6, 'P2': 7, 'P3': 8, 'P4': 9}
-    # Front-panel LEDs: lit when some contact is on that path.
-    LED_PINS = {'hall': 10, 'dlts': 11, 'aux': 12}
+    K3_PINS = {'P1': 15, 'P2': 16, 'P3': 17, 'P4': 18}     # A1-A4 used as digital pins
+    # Front-panel LEDs: lit when some contact is on that path (D13 also lights the Nano's own LED).
+    LED_PINS = {'hall': 10, 'dlts': 11, 'aux': 12, 'open': 13}
     # Analog input reading the switched relay supply through a 10k/10k divider.
     POWER_SENSE_PIN = 0          # A0
     POWER_ON_LEVEL = 0.4         # fraction of 5 V at A0 (about 2 V)
+    # pyfirmata2 board layout: an Arduino Nano with A0-A5 also usable as digital pins 14-19.
+    LAYOUT = {'digital': tuple(range(20)), 'analog': tuple(range(8)),
+              'pwm': (3, 5, 6, 9, 10, 11), 'use_ports': True, 'disabled': (0, 1)}
     # StandardFirmata drives every pin LOW at boot, so the relay modules must
     # energize on HIGH ("high-level trigger"): LOW = released = Hall.
     RELAY_ON_LEVEL = 1
-    # Time between the two write steps of a change (relays operate in ~10 ms).
+    # Time between write steps of a change (relays operate in ~10 ms).
     SETTLE_S = 0.05
-    POSITION_NAMES = {'A': 'Hall', 'B': 'DLTS', 'C': 'AUX'}
-    POSITION_ALIASES = {'HALL': 'A', 'DLTS': 'B', 'AUX': 'C'}
-    # (K1 level, K2 level) for each position, in "energized" terms.
-    POSITION_RELAYS = {'A': (0, 0), 'B': (1, 0), 'C': (1, 1)}
-    MODES = {'hall': 'A', 'dlts': 'B', 'aux': 'C'}
+    POSITION_NAMES = {'A': 'Hall', 'B': 'DLTS', 'C': 'AUX', 'D': 'OPEN'}
+    POSITION_ALIASES = {'HALL': 'A', 'DLTS': 'B', 'AUX': 'C', 'OPEN': 'D'}
+    # (K1, K2, K3) energized for each position.
+    POSITION_RELAYS = {'A': (0, 0, 0), 'B': (1, 0, 0), 'C': (1, 1, 0), 'D': (1, 1, 1)}
+    MODES = {'hall': 'A', 'dlts': 'B', 'aux': 'C', 'open': 'D'}
     # What each DLTS-side (B) jack is cabled to on the MFIA (2-terminal setup).
     DLTS_CABLING = {'P1': 'MFIA Signal Output HCUR', 'P2': 'MFIA Signal Input LCUR',
                     'P3': 'MFIA Signal Input LPOT', 'P4': 'free'}
@@ -86,24 +102,29 @@ class HallDltsSelector:
         self.positions = dict.fromkeys(self.CONTACTS, 'A')
         self.powerLevel = None               # latest A0 sample, 0-1 (None until one arrives)
 
+    def _relay_pins(self, contact):
+        """(K1 pin, K2 pin, K3 pin) of a contact, shallowest first."""
+        return self.K1_PINS[contact], self.K2_PINS[contact], self.K3_PINS[contact]
+
     # ---- mode table -----------------------------------------------------------
     def configurations(self, mode):
-        """Position of each contact for `mode` ('hall', 'dlts' or 'aux')."""
+        """Position of each contact for `mode` ('hall', 'dlts', 'aux' or 'open')."""
         mode = str(mode).lower()
         if mode not in self.MODES:
-            raise ValueError("Unsupported selector mode (use 'hall', 'dlts' or 'aux')")
+            raise ValueError("Unsupported selector mode (use 'hall', 'dlts', 'aux' or 'open')")
         return dict.fromkeys(self.CONTACTS, self.MODES[mode])
 
     def _position(self, pos):
         pos = str(pos).upper()
         pos = self.POSITION_ALIASES.get(pos, pos)
         if pos not in self.POSITION_NAMES:
-            raise ValueError(f"Unknown position {pos!r} (use 'A' = Hall, 'B' = DLTS or 'C' = AUX)")
+            raise ValueError(f"Unknown position {pos!r} "
+                             "(use 'A' = Hall, 'B' = DLTS, 'C' = AUX or 'D' = OPEN)")
         return pos
 
     def set_pins(self, P):
-        """Pin levels for positions P ({'P1': 'A'|'B'|'C', ...}; contacts left out keep
-        their current position). Returns (pinsDict {pin: level}, pinMap {contact: position})."""
+        """Pin levels for positions P ({'P1': 'A'|'B'|'C'|'D', ...}; contacts left out
+        keep their current position). Returns (pinsDict {pin: level}, pinMap {contact: position})."""
         pinMap = dict(self.positions)
         for contact, pos in P.items():
             contact = str(contact).upper()
@@ -113,51 +134,60 @@ class HallDltsSelector:
         off = 1 - self.RELAY_ON_LEVEL
         pinsDict = {}
         for c in self.CONTACTS:
-            k1, k2 = self.POSITION_RELAYS[pinMap[c]]
-            pinsDict[self.K1_PINS[c]] = self.RELAY_ON_LEVEL if k1 else off
-            pinsDict[self.K2_PINS[c]] = self.RELAY_ON_LEVEL if k2 else off
+            for pin, energized in zip(self._relay_pins(c), self.POSITION_RELAYS[pinMap[c]]):
+                pinsDict[pin] = self.RELAY_ON_LEVEL if energized else off
         return pinsDict, pinMap
 
-    def _write_order(self, pinsDict):
-        """Split the writes into two steps. Step 1: K2 of every contact whose K1
-        will be energized (K2 is then still off the stage or only flips
-        DLTS <-> AUX), and K1 of every contact going to Hall. Step 2: the rest."""
-        first, second = {}, {}
+    def _current_level(self, pin):
+        """Level last written to a relay pin (from the recorded positions)."""
         for c in self.CONTACTS:
-            p1, p2 = self.K1_PINS[c], self.K2_PINS[c]
-            k1 = pinsDict.get(p1)
-            if k1 is None:   # caller left K1 out: it keeps its current level
-                k1 = self.RELAY_ON_LEVEL if self.POSITION_RELAYS[self.positions[c]][0] else 1 - self.RELAY_ON_LEVEL
-            if k1 == self.RELAY_ON_LEVEL:
-                if p2 in pinsDict:
-                    first[p2] = pinsDict[p2]
-                if p1 in pinsDict:
-                    second[p1] = pinsDict[p1]
-            else:
-                if p1 in pinsDict:
-                    first[p1] = pinsDict[p1]
-                if p2 in pinsDict:
-                    second[p2] = pinsDict[p2]
-        for pin, level in pinsDict.items():   # pins that are not relay lines
-            if pin not in first and pin not in second:
-                first[pin] = level
-        return first, second
+            pins = self._relay_pins(c)
+            if pin in pins:
+                energized = self.POSITION_RELAYS[self.positions[c]][pins.index(pin)]
+                return self.RELAY_ON_LEVEL if energized else 1 - self.RELAY_ON_LEVEL
+        return None
+
+    def _write_order(self, pinsDict):
+        """Split the writes into steps. Per contact, the relays to energize go
+        deepest first and the relays to release go shallowest first, one relay
+        stage per step, so a contact moves straight to its new path. Step k
+        holds the k-th change of every contact; unchanged relay pins and the
+        non-relay pins go in the first step."""
+        on = self.RELAY_ON_LEVEL
+        steps = [{}]
+        for c in self.CONTACTS:
+            pins = self._relay_pins(c)
+            energize = [p for p in reversed(pins)
+                        if p in pinsDict and pinsDict[p] == on and self._current_level(p) != on]
+            release = [p for p in pins
+                       if p in pinsDict and pinsDict[p] != on and self._current_level(p) == on]
+            changes = energize + release      # a move only ever does one of the two
+            for k, p in enumerate(changes):
+                while len(steps) <= k:
+                    steps.append({})
+                steps[k][p] = pinsDict[p]
+            for p in pins:                     # unchanged: re-write in step 1 (harmless)
+                if p in pinsDict and p not in changes:
+                    steps[0][p] = pinsDict[p]
+        relayPins = {p for c in self.CONTACTS for p in self._relay_pins(c)}
+        for pin, level in pinsDict.items():
+            if pin not in relayPins:
+                steps[0][pin] = level
+        return [s for s in steps if s]
 
     def set_state(self, pinsDict, pinMap=None):
         """Write the pin levels to the board in the safe order, then the front LEDs."""
         if not self.connected or self.board is None:
             raise RuntimeError("Hall/DLTS selector is not connected")
-        first, second = self._write_order(pinsDict)
-        for pin, level in first.items():
-            self.board.digital[pin].write(level)
-        if second:
-            self.sleep(self.SETTLE_S)
-            for pin, level in second.items():
+        for i, step in enumerate(self._write_order(pinsDict)):
+            if i:
+                self.sleep(self.SETTLE_S)
+            for pin, level in step.items():
                 self.board.digital[pin].write(level)
         if pinMap is not None:
             self.positions = dict(pinMap)
         used = set(self.positions.values())
-        for name, pos in (('hall', 'A'), ('dlts', 'B'), ('aux', 'C')):
+        for name, pos in (('hall', 'A'), ('dlts', 'B'), ('aux', 'C'), ('open', 'D')):
             self.board.digital[self.LED_PINS[name]].write(int(pos in used))
         return 0
 
@@ -171,9 +201,12 @@ class HallDltsSelector:
         if not port:
             print('Please specify the Hall/DLTS selector port!')
             return -1
-        self.board = self.boardFactory(port)
+        self.board = self.boardFactory(port, layout=self.LAYOUT)
         self.port = port
         self.connected = True
+        # A1-A4 boot as analog inputs (relays released); make them digital outputs, LOW.
+        for pin in self.K3_PINS.values():
+            self.board.digital[pin].mode = OUTPUT
         try:
             sense = self.board.analog[self.POWER_SENSE_PIN]
             sense.register_callback(self._on_power_sample)
@@ -205,23 +238,24 @@ class HallDltsSelector:
 
     # ---- routing ---------------------------------------------------------------
     def set_mode(self, mode):
-        """'hall', 'dlts' or 'aux' for all four contacts. Switch only with the
-        instrument outputs off."""
+        """'hall', 'dlts', 'aux' or 'open' for all four contacts. Switch only with
+        the instrument outputs off."""
         return self.set_state(*self.set_pins(self.configurations(mode)))
 
     def set_channel(self, contact, position):
-        """One contact: contact 1-4 or 'P1'-'P4'; position 'A'/'hall', 'B'/'dlts' or 'C'/'aux'."""
+        """One contact: contact 1-4 or 'P1'-'P4'; position 'A'/'hall', 'B'/'dlts',
+        'C'/'aux' or 'D'/'open'."""
         contact = str(contact).upper()
         if not contact.startswith('P'):
             contact = 'P' + contact
         return self.set_state(*self.set_pins({contact: position}))
 
     def get_state(self):
-        """Positions last written {'P1': 'A'|'B'|'C', ...}."""
+        """Positions last written {'P1': 'A'|'B'|'C'|'D', ...}."""
         return dict(self.positions)
 
     def get_mode(self):
-        """'hall', 'dlts', 'aux' or 'mixed', from the positions last written."""
+        """'hall', 'dlts', 'aux', 'open' or 'mixed', from the positions last written."""
         values = set(self.positions.values())
         for mode, pos in self.MODES.items():
             if values == {pos}:
@@ -255,8 +289,10 @@ class HallDltsSelector:
                 to = 'Arduino switch box (Keithley)'
             elif p == 'B':
                 to = self.DLTS_CABLING[c]
-            else:
+            elif p == 'C':
                 to = self.AUX_CABLING[c]
+            else:
+                to = 'nothing (OPEN)'
             lines.append(f'{c:<9}{p + " (" + self.POSITION_NAMES[p] + ")":<11}{to}')
         return '\n'.join(lines)
 
@@ -265,6 +301,7 @@ selector = HallDltsSelector()
 CONTACTS = HallDltsSelector.CONTACTS
 K1_PINS = HallDltsSelector.K1_PINS
 K2_PINS = HallDltsSelector.K2_PINS
+K3_PINS = HallDltsSelector.K3_PINS
 DLTS_CABLING = HallDltsSelector.DLTS_CABLING
 AUX_CABLING = HallDltsSelector.AUX_CABLING
 

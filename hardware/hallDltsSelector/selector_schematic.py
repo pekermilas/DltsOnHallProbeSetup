@@ -1,7 +1,7 @@
-"""HDS-4 selector, revision 4: circuit and panel diagrams.
+"""HDS-4 selector, revision 5: circuit and panel diagrams.
 
-Rev 4: three paths per contact (HALL / DLTS / AUX), 16 relays on two 8-channel
-modules, isolated BNC jacks, centre and shield both switched, StandardFirmata.
+Rev 5: four states per contact (HALL / DLTS / AUX / OPEN), 24 relays on three
+8-channel modules, isolated BNC jacks, centre and shield both switched, StandardFirmata.
 
 Run:  python selector_schematic.py
       -> selector_signal_path.png, selector_control.png, selector_panels.png
@@ -36,9 +36,10 @@ PANEL = {
     'J3': ('front', 120, 48, 'BNC', 'STAGE P3'),
     'J4': ('front', 150, 48, 'BNC', 'STAGE P4'),
     'SW1': ('front', 250, 48, 'switch', 'RELAY POWER'),
-    'LED1': ('front', 215, 22, 'LED', 'HALL'),
-    'LED2': ('front', 240, 22, 'LED', 'DLTS'),
-    'LED3': ('front', 265, 22, 'LED', 'AUX'),
+    'LED1': ('front', 190, 22, 'LED', 'HALL'),
+    'LED2': ('front', 215, 22, 'LED', 'DLTS'),
+    'LED3': ('front', 240, 22, 'LED', 'AUX'),
+    'LED4': ('front', 265, 22, 'LED', 'OPEN'),
     'J5': ('rear', 115, 52, 'BNC', 'HALL P1'),
     'J6': ('rear', 90, 52, 'BNC', 'HALL P2'),
     'J7': ('rear', 65, 52, 'BNC', 'HALL P3'),
@@ -58,9 +59,10 @@ HOLE_NOTE = {'BNC': '3/8 in (9.5 mm) round', 'switch': '1/4 in (6.35 mm) round',
              'LED': 'per SSH-LXH501 datasheet', 'DC': '5/16 in (8 mm) round', 'grommet': '1/2 in (12.7 mm) round'}
 # Suggested floor layout (dry-fit before drilling): (x0, y0, w, h) in the top-view frame.
 FLOOR = {
-    'M1 (K1 relays)': (30, 40, 141.5, 50),
-    'M2 (K2 relays)': (133.5, 120, 141.5, 50),
-    'A1 Nano on carrier': (25, 120, 70, 45),
+    'M1 (K1 relays)': (8, 28, 141.5, 50),
+    'M2 (K2 relays)': (155, 28, 141.5, 50),
+    'M3 (K3 relays)': (155, 88, 141.5, 50),
+    'A1 Nano on carrier': (40, 100, 70, 45),
 }
 
 
@@ -120,55 +122,71 @@ def spdt(ax, x, y, name, c=K, energized=False):
 # --------------------------------------------------------------------------
 # 1. Signal path, one channel (built 4 times)
 # --------------------------------------------------------------------------
-def signal_path():
-    fig = plt.figure(figsize=(16, 8.6), dpi=130)
-    ax = fig.add_axes([0.01, 0.01, 0.98, 0.86]); ax.set_xlim(-6, 124); ax.set_ylim(-14, 58); ax.axis('off')
-    fig.text(0.01, 0.955, 'HDS-4 rev 4 signal path, one channel Pn (built 4 times: n = 1-4)', fontsize=15, weight='bold')
-    fig.text(0.01, 0.915, 'All relays drawn released (no power) = HALL. Each pair (centre relay + shield relay) is driven by one '
-             'Nano pin. K1 picks HALL or "on"; K2 picks DLTS or AUX. Changeover contacts break before they make, so a contact '
-             'is never on two paths. All BNC jacks are ISOLATED from the case: the shields are switched.',
-             fontsize=9.5, color='#444', wrap=True)
+def nothing(ax, x, y, c=K):
+    """An unconnected relay terminal (the OPEN position)."""
+    L(ax, (x, y), (x + 3, y), c=c)
+    L(ax, (x + 2.2, y - 0.9), (x + 3.8, y + 0.9), c=RED); L(ax, (x + 2.2, y + 0.9), (x + 3.8, y - 0.9), c=RED)
 
-    st = bnc(ax, 4, 30, 'STAGE Pn\nJ(n), front')
-    hl = bnc(ax, 116, 50, 'HALL Pn  J(n+4)\n→ switch box Pn')
-    dl = bnc(ax, 116, 24, 'DLTS Pn  J(n+8)\n→ MFIA')
-    au = bnc(ax, 116, 2, 'AUX Pn  J(n+12)\n→ OCVD box')
+
+def signal_path():
+    fig = plt.figure(figsize=(16, 10.2), dpi=130)
+    ax = fig.add_axes([0.01, 0.01, 0.98, 0.87]); ax.set_xlim(-6, 150); ax.set_ylim(-46, 66); ax.axis('off')
+    fig.text(0.01, 0.955, 'HDS-4 rev 5 signal path, one channel Pn (built 4 times: n = 1-4)', fontsize=15, weight='bold')
+    fig.text(0.01, 0.915, 'All relays drawn released (no power) = HALL. Each pair (centre relay + shield relay) is driven by one '
+             'Nano pin. K1 picks HALL or "on"; K2 picks DLTS or "on"; K3 picks AUX or OPEN (its NO terminals stay empty). '
+             'Changeover contacts break before they make, so a contact is never on two paths. All BNC jacks are ISOLATED '
+             'from the case: the shields are switched.', fontsize=9.5, color='#444', wrap=True)
+
+    st = bnc(ax, 4, 24, 'STAGE Pn\nJ(n), front')
+    hl = bnc(ax, 142, 58, 'HALL Pn  J(n+4)\n→ switch box Pn')
+    dl = bnc(ax, 142, 32, 'DLTS Pn  J(n+8)\n→ MFIA')
+    au = bnc(ax, 142, 6, 'AUX Pn  J(n+12)\n→ OCVD box')
 
     # centre conductor (black)
-    yC1, yC2 = 36, 22
-    L(ax, st['C'], (9, 30), (9, yC1), (30, yC1))
-    nc1, no1 = spdt(ax, 30, yC1, 'K1Cn (M1, centre)')
-    L(ax, nc1, (95, nc1[1]), (95, 50), hl['C'])
-    L(ax, no1, (42, no1[1]), (42, yC2), (60, yC2))
-    nc2, no2 = spdt(ax, 60, yC2, 'K2Cn (M2, centre)')
-    L(ax, nc2, (100, nc2[1]), (100, 24), dl['C'])
-    L(ax, no2, (100, no2[1]), (100, 2), au['C'])
-    for y in (50, 24, 2):
-        ax.text(104, y + 0.6, 'centre', fontsize=8)
+    y1, y2, y3 = 44, 30, 16
+    L(ax, st['C'], (9, 24), (9, y1), (22, y1))
+    nc1, no1 = spdt(ax, 22, y1, 'K1Cn (M1, centre)')
+    L(ax, nc1, (118, nc1[1]), (118, 58), hl['C'])
+    L(ax, no1, (34, no1[1]), (34, y2), (50, y2))
+    nc2, no2 = spdt(ax, 50, y2, 'K2Cn (M2, centre)')
+    L(ax, nc2, (122, nc2[1]), (122, 32), dl['C'])
+    L(ax, no2, (62, no2[1]), (62, y3), (78, y3))
+    nc3, no3 = spdt(ax, 78, y3, 'K3Cn (M3, centre)')
+    L(ax, nc3, (126, nc3[1]), (126, 6), au['C'])
+    nothing(ax, *no3)
+    for y in (58, 32, 6):
+        ax.text(130, y + 0.6, 'centre', fontsize=8)
 
     # shield (blue)
-    yS1, yS2 = 12, -2
-    L(ax, st['S'], (6, 28.2), (6, yS1), (30, yS1), c=BLUE)
-    nc1s, no1s = spdt(ax, 30, yS1, 'K1Sn (M1, shield)', c=BLUE)
-    L(ax, nc1s, (92, nc1s[1]), (92, 47.6), (114, 47.6), (hl['S'][0], hl['S'][1]), c=BLUE)
-    L(ax, no1s, (44, no1s[1]), (44, yS2), (60, yS2), c=BLUE)
-    nc2s, no2s = spdt(ax, 60, yS2, 'K2Sn (M2, shield)', c=BLUE)
-    L(ax, nc2s, (97, nc2s[1]), (97, 21.6), (114, 21.6), (dl['S'][0], dl['S'][1]), c=BLUE)
-    L(ax, no2s, (103, no2s[1]), (103, -0.4), (114, -0.4), (au['S'][0], au['S'][1]), c=BLUE)
-    for y in (47.6, 21.6, -0.4):
-        ax.text(104, y - 1.6, 'shield', fontsize=8, color=BLUE)
+    s1, s2, s3 = 2, -12, -26
+    L(ax, st['S'], (6, 22.2), (6, s1), (22, s1), c=BLUE)
+    nc1s, no1s = spdt(ax, 22, s1, 'K1Sn (M1, shield)', c=BLUE)
+    L(ax, nc1s, (116, nc1s[1]), (116, 55.6), (140, 55.6), (hl['S'][0], hl['S'][1]), c=BLUE)
+    L(ax, no1s, (36, no1s[1]), (36, s2), (50, s2), c=BLUE)
+    nc2s, no2s = spdt(ax, 50, s2, 'K2Sn (M2, shield)', c=BLUE)
+    L(ax, nc2s, (120, nc2s[1]), (120, 29.6), (140, 29.6), (dl['S'][0], dl['S'][1]), c=BLUE)
+    L(ax, no2s, (64, no2s[1]), (64, s3), (78, s3), c=BLUE)
+    nc3s, no3s = spdt(ax, 78, s3, 'K3Sn (M3, shield)', c=BLUE)
+    L(ax, nc3s, (124, nc3s[1]), (124, 3.6), (140, 3.6), (au['S'][0], au['S'][1]), c=BLUE)
+    nothing(ax, *no3s, c=BLUE)
+    for y in (55.6, 29.6, 3.6):
+        ax.text(130, y - 1.6, 'shield', fontsize=8, color=BLUE)
+    ax.text(no3[0] + 4.5, no3[1], 'OPEN: NO left empty\n(not connected)', fontsize=8, color=RED, va='center')
+    ax.text(no3s[0] + 4.5, no3s[1], 'OPEN: NO left empty', fontsize=8, color=RED, va='center')
 
-    ax.text(36, 44, 'K1Cn + K1Sn: Nano pin D(n+1)\n(M1 inputs IN(2n-1), IN(2n))', ha='center', fontsize=8.5, color=GREEN)
-    ax.text(66, 29, 'K2Cn + K2Sn: Nano pin D(n+5)\n(M2 inputs IN(2n-1), IN(2n))', ha='center', fontsize=8.5, color=GREEN)
+    ax.text(26, 53, 'K1Cn + K1Sn: Nano D(n+1)\n(M1 IN(2n-1), IN(2n))', ha='center', fontsize=8.5, color=GREEN)
+    ax.text(56, 39, 'K2Cn + K2Sn: Nano D(n+5)\n(M2 IN(2n-1), IN(2n))', ha='center', fontsize=8.5, color=GREEN)
+    ax.text(86, 25, 'K3Cn + K3Sn: Nano A(n)\n(M3 IN(2n-1), IN(2n))', ha='center', fontsize=8.5, color=GREEN)
 
-    ax.text(20, -7, 'Each wire run is one piece of RG-174: centre conductor to the K_C relay, braid to the K_S relay. '
+    ax.text(8, -31.5, 'Each wire run is one piece of RG-174: centre conductor to the K_C relay, braid to the K_S relay. '
             'Jack centre pin = centre, jack ground tab = braid.', fontsize=8.5, color='#444')
-    tx, ty = 20, -11.5
-    ax.text(tx, ty, 'Position   K1 line (D2-D5)   K2 line (D6-D9)   STAGE Pn goes to', fontsize=9, family='monospace',
-            weight='bold')
-    rows = ['A = Hall   LOW  (released)    LOW  (released)    HALL jack   <- also at boot and with RELAY POWER off',
-            'B = DLTS   HIGH (energized)   LOW  (released)    DLTS jack',
-            'C = AUX    HIGH (energized)   HIGH (energized)   AUX jack']
+    tx, ty = 8, -35
+    ax.text(tx, ty, 'Position   K1 line (D2-D5)   K2 line (D6-D9)   K3 line (A1-A4)   STAGE Pn goes to', fontsize=9,
+            family='monospace', weight='bold')
+    rows = ['A = Hall   LOW  (released)    LOW  (released)    LOW  (released)    HALL jack  <- also at boot / no power',
+            'B = DLTS   HIGH (energized)   LOW  (released)    LOW  (released)    DLTS jack',
+            'C = AUX    HIGH (energized)   HIGH (energized)   LOW  (released)    AUX jack',
+            'D = OPEN   HIGH (energized)   HIGH (energized)   HIGH (energized)   nothing']
     for i, r in enumerate(rows):
         ax.text(tx, ty - 2.1 * (i + 1), r, fontsize=9, family='monospace')
     fig.savefig(os.path.join(HERE, 'selector_signal_path.png'), bbox_inches='tight')
@@ -179,64 +197,67 @@ def signal_path():
 # 2. Control and power wiring
 # --------------------------------------------------------------------------
 def control():
-    fig = plt.figure(figsize=(16, 9.4), dpi=130)
-    ax = fig.add_axes([0.01, 0.01, 0.98, 0.86]); ax.set_xlim(-4, 124); ax.set_ylim(-10, 66); ax.axis('off')
-    fig.text(0.01, 0.955, 'HDS-4 rev 4 control and power wiring (Arduino Nano A1 with StandardFirmata + two 8-channel 5 V relay modules)',
-             fontsize=15, weight='bold')
-    fig.text(0.01, 0.915, 'Both modules: ALL 8 trigger jumpers on H (IN HIGH = energized). StandardFirmata drives every pin LOW at boot, '
-             'which must mean HALL. Each Nano pin drives two module inputs (centre + shield relay of one pair). '
-             'The modules are powered only through RELAY POWER (SW1); the Nano is powered by USB.',
-             fontsize=9.5, color='#444', wrap=True)
+    fig = plt.figure(figsize=(16, 11.0), dpi=130)
+    ax = fig.add_axes([0.01, 0.01, 0.98, 0.87]); ax.set_xlim(-4, 124); ax.set_ylim(-12, 92); ax.axis('off')
+    fig.text(0.01, 0.955, 'HDS-4 rev 5 control and power wiring (Arduino Nano A1 with StandardFirmata + three 8-channel '
+             '5 V relay modules)', fontsize=15, weight='bold')
+    fig.text(0.01, 0.915, 'All three modules: ALL 8 trigger jumpers on H (IN HIGH = energized). StandardFirmata drives every '
+             'digital pin LOW at boot and leaves A1-A4 as inputs; both mean released = HALL. Each Nano pin drives two module '
+             'inputs (centre + shield relay of one pair). The modules are powered only through RELAY POWER (SW1); the Nano '
+             'is powered by USB.', fontsize=9.5, color='#444', wrap=True)
 
-    box(ax, 0, -4, 16, 64, 'A1 Arduino Nano')
-    ys1 = [56 - 3.0 * i for i in range(8)]
-    ys2 = [27 - 3.0 * i for i in range(8)]
-    box(ax, 44, ys1[-1] - 2.6, 24, ys1[0] - ys1[-1] + 5.2, 'M1: K1 relays (HALL / on)', fc='#eef5ee')
-    box(ax, 44, ys2[-1] - 2.6, 24, ys2[0] - ys2[-1] + 5.2, 'M2: K2 relays (DLTS / AUX)', fc='#eef0f8')
-    for ys, pre, pins in ((ys1, 'K1', (2, 3, 4, 5)), (ys2, 'K2', (6, 7, 8, 9))):
+    box(ax, 0, -6, 16, 92, 'A1 Arduino Nano (USB → PC)')
+    groups = (('K1', 'M1: K1 relays (HALL / on)', [82 - 2.7 * i for i in range(8)], ['D2', 'D3', 'D4', 'D5'], '#eef5ee'),
+              ('K2', 'M2: K2 relays (DLTS / on)', [54 - 2.7 * i for i in range(8)], ['D6', 'D7', 'D8', 'D9'], '#eef0f8'),
+              ('K3', 'M3: K3 relays (AUX / OPEN)', [26 - 2.7 * i for i in range(8)], ['A1', 'A2', 'A3', 'A4'], '#f8eeee'))
+    for pre, title, ys, pins, fc in groups:
+        box(ax, 44, ys[-1] - 2.6, 24, ys[0] - ys[-1] + 5.2, title, fc=fc)
         for i, y in enumerate(ys):
-            n = i // 2 + 1
-            ax.text(44.6, y, f'IN{i + 1}  {pre}{"C" if i % 2 == 0 else "S"}{n}', ha='left', va='center', fontsize=8.5)
+            ax.text(44.6, y, f'IN{i + 1}  {pre}{"C" if i % 2 == 0 else "S"}{i // 2 + 1}', ha='left', va='center',
+                    fontsize=8.5)
         for j, pin in enumerate(pins):
             y1, y2 = ys[2 * j], ys[2 * j + 1]
-            ax.text(15.5, y1, f'D{pin}', ha='right', va='center', fontsize=9)
+            ax.text(15.5, y1, pin, ha='right', va='center', fontsize=9)
             ax.text(1, y1, f'{pre} P{j + 1}', ha='left', va='center', fontsize=7.5, color=GREY)
             L(ax, (16, y1), (44, y1), c=GREEN); dot(ax, 40, y1, GREEN)
             L(ax, (40, y1), (40, y2), (44, y2), c=GREEN)
-    ax.text(8, 31.5, 'USB → PC\n(StandardFirmata,\npyfirmata2)', ha='center', va='center', fontsize=8.5)
+    ax.text(8, 33, 'StandardFirmata\n(pyfirmata2);\nA1-A4 used as\ndigital outputs', ha='center',
+            va='center', fontsize=8)
 
     # supply, switch, module power
-    box(ax, 92, 56, 26, 5.5, 'PS1: 5 V 4 A (GST25A05)', fc='#fff6e5')
-    ax.text(105, 58.7, '→ J17 DC jack (rear)', ha='center', va='center', fontsize=8)
-    L(ax, (100, 56), (100, 51)); dot(ax, 100, 51)
-    L(ax, (100, 51), (98.5, 48.3)); ax.plot(100, 48, 'o', mfc='white', mec=K, ms=4.5)
-    ax.text(101.5, 49.5, 'SW1 RELAY POWER\n(front)', fontsize=8.5, va='center')
-    L(ax, (100, 48), (100, 44)); dot(ax, 100, 44)
-    ax.text(101.5, 44, '+5V_SW', fontsize=8.5, va='center', color=RED)
-    L(ax, (100, 44), (74, 44), (74, 51), (68.3, 51), c=RED); ax.text(69, 51.6, 'DC+', fontsize=8, color=RED)
-    L(ax, (74, 44), (74, 22), (68.3, 22), c=RED); ax.text(69, 22.6, 'DC+', fontsize=8, color=RED)
-    for y in (48, 19):
+    box(ax, 92, 82, 26, 5.5, 'PS1: 5 V 4 A (GST25A05)', fc='#fff6e5')
+    ax.text(105, 84.7, '→ J17 DC jack (rear)', ha='center', va='center', fontsize=8)
+    L(ax, (100, 82), (100, 77)); dot(ax, 100, 77)
+    L(ax, (100, 77), (98.5, 74.3)); ax.plot(100, 74, 'o', mfc='white', mec=K, ms=4.5)
+    ax.text(101.5, 75.5, 'SW1 RELAY POWER\n(front)', fontsize=8.5, va='center')
+    L(ax, (100, 74), (100, 68)); dot(ax, 100, 68)
+    ax.text(101.5, 68, '+5V_SW', fontsize=8.5, va='center', color=RED)
+    L(ax, (100, 68), (74, 68), (74, 77), (68.3, 77), c=RED); ax.text(69, 77.6, 'DC+', fontsize=8, color=RED)
+    L(ax, (74, 68), (74, 49), (68.3, 49), c=RED); ax.text(69, 49.6, 'DC+', fontsize=8, color=RED)
+    L(ax, (74, 49), (74, 21), (68.3, 21), c=RED); ax.text(69, 21.6, 'DC+', fontsize=8, color=RED)
+    for y in (74, 46, 18):
         L(ax, (68.3, y), (72, y)); ax.text(69, y + 0.6, 'DC-', fontsize=8)
         L(ax, (72, y), (72, y - 3)); L(ax, (70.8, y - 3), (73.2, y - 3))
-    ax.text(77, 33, 'At each module:\nC1/C2 470 µF + C3/C4 100 nF\nacross DC+ / DC-', fontsize=8, va='center')
+    ax.text(77, 58, 'At each module:\n470 µF + 100 nF\nacross DC+ / DC-\n(C1/C4, C2/C5, C3/C6)', fontsize=8,
+            va='center')
 
     # sense divider -> A0
-    L(ax, (100, 44), (100, 36)); ax.text(101.5, 34.5, 'R4 10 kΩ', fontsize=8); L(ax, (100, 36), (100, 30))
-    dot(ax, 100, 30); L(ax, (100, 30), (100, 24)); ax.text(101.5, 27, 'R5 10 kΩ', fontsize=8)
-    L(ax, (98, 24), (102, 24)); ax.text(103, 24, 'GND', fontsize=8, va='center')
-    L(ax, (100, 30), (121, 30), (121, -2), (16, -2), c=PURPLE)
-    ax.text(15.5, -2, 'A0', ha='right', va='center', fontsize=9)
-    ax.text(65, -3, 'power sense → A0  (relay_power() = True above ≈ 2 V)', fontsize=8, color=PURPLE, ha='center',
+    L(ax, (100, 68), (100, 60)); ax.text(101.5, 58.5, 'R4 10 kΩ', fontsize=8); L(ax, (100, 60), (100, 54))
+    dot(ax, 100, 54); L(ax, (100, 54), (100, 48)); ax.text(101.5, 51, 'R5 10 kΩ', fontsize=8)
+    L(ax, (98, 48), (102, 48)); ax.text(103, 48, 'GND', fontsize=8, va='center')
+    L(ax, (100, 54), (121, 54), (121, -4), (16, -4), c=PURPLE)
+    ax.text(15.5, -4, 'A0', ha='right', va='center', fontsize=9)
+    ax.text(65, -5, 'power sense → A0  (relay_power() = True above ≈ 2 V)', fontsize=8, color=PURPLE, ha='center',
             va='top')
 
     # LEDs
-    box(ax, 92, 4, 26, 8, 'Front LEDs, 1 kΩ each (R1-R3)', fc='#f8f8f8')
-    ax.text(105, 8, 'D10 → LED1 HALL (green)\nD11 → LED2 DLTS (blue)\nD12 → LED3 AUX (yellow)', ha='center',
-            va='center', fontsize=8)
-    L(ax, (16, 5), (91.7, 5), c=GREY)
-    ax.text(15.5, 5, 'D10-D12', ha='right', va='center', fontsize=8.5)
+    box(ax, 90, 2, 28, 10, 'Front LEDs, 1 kΩ each (R1-R3, R6)', fc='#f8f8f8')
+    ax.text(104, 7, 'D10 → LED1 HALL (green)\nD11 → LED2 DLTS (blue)\nD12 → LED3 AUX (yellow)\nD13 → LED4 OPEN (red)',
+            ha='center', va='center', fontsize=8)
+    L(ax, (16, 3), (89.7, 3), c=GREY)
+    ax.text(15.5, 3, 'D10-D13', ha='right', va='center', fontsize=8.5)
 
-    ax.text(-2, -7.5, 'Common 0 V: Nano GND, M1 DC-, M2 DC-, PS1 0 V (via J17), R5, LED cathodes. 0 V may touch the case at J17 '
+    ax.text(-2, -9.5, 'Common 0 V: Nano GND, M1/M2/M3 DC-, PS1 0 V (via J17), R5, LED cathodes. 0 V may touch the case at J17 '
             '(it is earthed through the PC USB anyway). NEVER connect a signal centre or shield to the case.',
             fontsize=8.5, color='#444')
     fig.savefig(os.path.join(HERE, 'selector_control.png'), bbox_inches='tight')
@@ -271,7 +292,7 @@ def _wall(ax, wall, title):
 
 def panels():
     fig = plt.figure(figsize=(16, 15), dpi=130)
-    fig.text(0.01, 0.975, 'HDS-4 rev 4 panels and floor layout (Hammond 1441-24, 305 × 203 × 77 mm)', fontsize=15,
+    fig.text(0.01, 0.975, 'HDS-4 rev 5 panels and floor layout (Hammond 1441-24, 305 × 203 × 77 mm)', fontsize=15,
              weight='bold')
     fig.text(0.01, 0.955, 'Mark from the outside of each wall. Hole heights are above the outer floor surface. '
              'Check every position against your chassis (bends, lid flange) and dry-fit the parts before drilling.',
