@@ -75,7 +75,7 @@ Each contact has three changeover relay pairs in cascade. A pair is two relays, 
 
   For example, Hall → OPEN sets K3, then K2, then K1. The contact leaves HALL and lands on nothing without touching DLTS or AUX. OPEN → Hall releases K1 first, so the contact is back on HALL at once.
 - **OPEN is commanded, not fail-safe.** With no relay power, RELAY POWER off, the USB unplugged or at boot, every relay is released and every contact is on HALL. Rev 2 made OPEN the power-off state; the owner kept Hall as the default.
-- **Shields and case.** All 16 BNC jacks are isolated from the case (Mueller BU-P3778). The case (steel chassis and lid) shields the relays and is earthed through its own lug. No signal centre and no shield touches the case. 0 V reaches the case through the DC jack, which is harmless: it is already earthed through the PC's USB.
+- **Shields and case.** All 16 BNC jacks are isolated from the case (Pomona 3778; it replaced the backordered Mueller BU-P3778). The case (steel chassis and lid) shields the relays and is earthed through its own lug. No signal centre and no shield touches the case. 0 V reaches the case through the DC jack, which is harmless: it is already earthed through the PC's USB.
 - **In OPEN, the K3 NO terminals are left empty.** The contact's centre and shield both float, ending in the open K3 contacts.
 
 ### Control and power

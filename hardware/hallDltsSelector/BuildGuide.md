@@ -85,7 +85,7 @@ Check against `bom/hds_parts_list.xlsx`. Then:
 
    If a module has no per-channel H/L jumper, or only a LOW-trigger option, **stop**: it cannot be used (rule 1). Return it and order the board in the parts list (UHUZZ, ASIN B0HDHJCD1J, 8 Channel). Four modules are ordered so that one dud does not stop the build; keep the fourth as a spare.
 2. **Measure one module**: length, width, mounting-hole positions, which edge has the screw terminals and which has the input header. This board family is usually 141.5 × 50 mm with four 3.1 mm holes on a 136 × 44.5 mm pitch (the floor layout uses these numbers); go by your measurement. You need it for §4.4.
-3. **BNC jacks (17, Mueller BU-P3778).** Take the spare one. It has a white insulating flange: the jack's shell must have no continuity to its mounting nut once fitted in a test hole (§4.3). Plug one of your existing bench BNC cables into it to check the fit.
+3. **BNC jacks (17, Pomona 3778, Digi-Key 501-1037-ND).** Take the spare one. Look up the panel hole size in its datasheet and use it in §4.2/§4.3 if it differs from 3/8 in. It has an insulating flange: the jack's shell must have no continuity to its mounting nut once fitted in a test hole (§4.3). Plug one of your existing bench BNC cables into it to check the fit.
 4. **Nano and carrier.** Plug the Nano into the screw-terminal carrier and check that the pin labels on the carrier match the Nano (D2, D3 … A0, GND, 5V).
 5. **Supply PS1.** Plug it in and measure its plug: centre pin +5 V, sleeve 0 V. Unplug it.
 
@@ -179,7 +179,7 @@ From outside the rear wall the DLTS and AUX jacks are on the left and the HALL j
 ### 4.3 Drilling the panel holes
 
 1. Mark every centre with the ruler and square, then centre-punch it.
-2. **Test hole first.** On a piece of scrap sheet of similar thickness, drill one 3/8 in (9.5 mm) round hole and fit the spare BU-P3778 with its insulating parts as supplied. Tighten the nut. Check with the multimeter: jack shell to the sheet must be **open**. If it is not, the hole is too big or a washer is missing; fix that before drilling the box.
+2. **Test hole first.** On a piece of scrap sheet of similar thickness, drill one 3/8 in (9.5 mm) round hole and fit the spare Pomona 3778 with its insulating parts as supplied. Tighten the nut. Check with the multimeter: jack shell to the sheet must be **open**. If it is not, the hole is too big or a washer is missing; fix that before drilling the box.
 3. For each BNC hole: 3 mm pilot, then the step drill up to exactly 3/8 in (9.5 mm). Do not oversize: the insulating flange must sit on metal all round.
 4. Drill SW1 1/4 in (6.35 mm), J17 5/16 in (8 mm), G1 1/2 in (12.7 mm), and the LED clip holes to the SSH-LXH501 datasheet size (drill one in scrap first and test the clip).
 5. Deburr every hole on both sides.
